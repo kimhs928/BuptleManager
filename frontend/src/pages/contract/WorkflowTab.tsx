@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { CheckIcon, ChevronRightIcon, CopyIcon, EditIcon } from '../../components/icons'
-import { Button } from '../../components/ui'
+import { Button, RichText } from '../../components/ui'
 import { cn } from '../../lib/cn'
+import { looksLikeHtml } from '../../lib/safeHtml'
 import type { GuideStage, HistoryRow, Workflow, WorkflowUser } from '../../mocks/contract'
 import { texts } from '../../texts'
 import { orderedAttrs } from './contractAdapter'
@@ -91,14 +92,19 @@ export function WorkflowTab({ workflow, guide, users, history, onSave }: Props) 
               </div>
             ))}
             {orderedAttrs(workflow.attrs).map((a) => (
-              <div key={a.key} className="grid grid-cols-[148px_minmax(0,1fr)] bg-surface">
+              <div key={a.key} className={cn('grid grid-cols-[148px_minmax(0,1fr)] bg-surface', a.value.some(looksLikeHtml) && 'col-span-full')}>
                 <dt className="flex items-center bg-[#fafafb] px-3.5 py-2.5 text-[12.5px] font-medium text-ink-3">{a.label}</dt>
                 <dd className="m-0 flex flex-wrap items-center gap-1 px-3 py-2">
-                  {a.value.filter((v) => v !== '').map((v) => (
-                    <span key={v} className={cn('inline-flex h-6 items-center rounded-md px-[9px] text-xs font-medium', PRESENT_VALUES.has(v) ? 'border border-danger-line bg-danger-soft text-danger-ink' : 'bg-[#f2f2f5] text-ink')}>
-                      {v}
-                    </span>
-                  ))}
+                  {a.value.some(looksLikeHtml) ? (
+                    // 공지사항처럼 서식이 들어 있는 값은 서식 그대로 보여 준다
+                    <RichText text={a.value.join(' ')} className="w-full text-[13px] leading-relaxed" />
+                  ) : (
+                    a.value.filter((v) => v !== '').map((v) => (
+                      <span key={v} className={cn('inline-flex h-6 items-center rounded-md px-[9px] text-xs font-medium', PRESENT_VALUES.has(v) ? 'border border-danger-line bg-danger-soft text-danger-ink' : 'bg-[#f2f2f5] text-ink')}>
+                        {v}
+                      </span>
+                    ))
+                  )}
                   {a.value.length === 0 && <span className="text-xs text-ink-5">{texts.contract.empty}</span>}
                 </dd>
               </div>
