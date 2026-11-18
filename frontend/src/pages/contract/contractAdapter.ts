@@ -101,7 +101,15 @@ export function toEmail(m: EmailApi): ContractEmail {
   return { ...m, createdAt: toLocalText(m.createdAt), updatedAt: toLocalText(m.updatedAt) }
 }
 
-type AttrSlot = { key: string; /** 값이 없어도 빈 칸으로 자리를 보여 줄 때 쓰는 이름 */ blankLabel?: string }
+type AttrSlot = {
+  key: string
+  /** 값이 없어도 자리를 보여 줄 때 쓰는 이름 */
+  blankLabel?: string
+  /** 값이 없을 때 대신 보여 줄 값 (없으면 빈 값) */
+  blankValue?: string
+  /** 값이 없을 때 선택지 */
+  blankOptions?: string[]
+}
 
 /**
  * 워크플로우 설정 항목을 보여 주는 순서 (일반 설정 → 초안 → 법무팀 검토 → 최종승인 → 서명).
@@ -111,7 +119,7 @@ const ATTR_SLOTS: AttrSlot[] = [
   // 일반 설정
   { key: 'contents_type' }, { key: 'sign_type' }, { key: 'grade', blankLabel: '보안등급 설정' }, { key: 'is_multiple_receivers' }, { key: 'receive_contract' },
   // 초안
-  { key: 'dept_confirm' }, { key: 'dept_edit_allow', blankLabel: '부서장 수정 권한' }, { key: 'template_edit' }, { key: 'con_attach' },
+  { key: 'dept_confirm' }, { key: 'dept_edit_allow', blankLabel: '부서장 수정 권한', blankValue: '미허용', blankOptions: ['허용', '미허용'] }, { key: 'template_edit' }, { key: 'con_attach' },
   // 법무팀 검토
   { key: 'legal_term' }, { key: 'legal_review' },
   // 최종승인
@@ -124,10 +132,10 @@ const ATTR_SLOTS: AttrSlot[] = [
 export function orderedAttrs(attrs: Workflow['attrs']): Workflow['attrs'] {
   const byKey = new Map(attrs.map((a) => [a.key, a]))
   const used = new Set(ATTR_SLOTS.map((s) => s.key))
-  const ordered = ATTR_SLOTS.flatMap(({ key, blankLabel }) => {
+  const ordered = ATTR_SLOTS.flatMap(({ key, blankLabel, blankValue = '', blankOptions = [] }) => {
     const found = byKey.get(key)
     if (found) return [found]
-    return blankLabel ? [{ key, label: blankLabel, type: 'single' as const, options: [], value: [''] }] : []
+    return blankLabel ? [{ key, label: blankLabel, type: 'single' as const, options: blankOptions, value: [blankValue] }] : []
   })
   return [...ordered, ...attrs.filter((a) => !used.has(a.key))]
 }

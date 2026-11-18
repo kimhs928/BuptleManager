@@ -202,6 +202,10 @@ class BizContractWriter(
 
 		var changed = 0
 		for (u in r.attrs) {
+			if (u.key == "dept_edit_allow") {
+				changed += updateDeptEditAllow(jdbc, rows, u.value.firstOrNull().orEmpty())
+				continue
+			}
 			val row = rows.firstOrNull { attrKey(it) == u.key } ?: throw invalid("워크플로우 항목을 찾을 수 없습니다: ${u.key}")
 			val item = items[row.classification.toString()]
 			val choices = item?.childSetCode?.let { enums.findDetail(it)?.values }.orEmpty().sortedBy { it.sortOrder }
@@ -217,6 +221,24 @@ class BizContractWriter(
 			changed++
 		}
 		changed
+	}
+
+	/** 부서장 수정 권한(부서장 승인 단계의 view_data.dept_edit_allow). Biz 와 같이 부서장 승인이 필요할 때(1, 2)만 허용으로 저장한다 */
+	private fun updateDeptEditAllow(jdbc: NamedParameterJdbcTemplate, rows: List<ProcessRow>, label: String): Int {
+		val row = rows.firstOrNull { it.data.get("key_name")?.asText() == "dept_confirm" } ?: throw invalid("부서장 승인 단계가 없는 워크플로우입니다.")
+		val next = when (label) {
+			"허용" -> "1"
+			"미허용" -> "0"
+			else -> throw invalid("선택할 수 없는 값입니다: dept_edit_allow = $label")
+		}
+		val approval = row.data.get("key_value")?.asText().orEmpty().trim('"')
+		if (next == "1" && approval !in setOf("1", "2")) throw invalid("부서장 승인이 필요한 워크플로우에서만 부서장 수정 권한을 허용할 수 있습니다.")
+		if ((row.data.get("dept_edit_allow")?.asText().orEmpty().trim('"').ifEmpty { "0" }) == next) return 0
+		jdbc.update(
+			"update workflows_bworkflow_process set view_data = jsonb_set(view_data, '{dept_edit_allow}', cast(:v as jsonb)) where id = :id",
+			mapOf("v" to "\"$next\"", "id" to row.id),
+		)
+		return 1
 	}
 
 	private fun attrKey(r: ProcessRow): String {

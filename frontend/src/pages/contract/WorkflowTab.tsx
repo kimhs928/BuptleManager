@@ -20,7 +20,7 @@ type Props = {
 }
 
 /** '있음'을 뜻하는 설정 값. 회색 대신 붉은색으로 눈에 띄게 보여 준다 */
-const PRESENT_VALUES = new Set(['필요', 'on', '첨부 파일 있음'])
+const PRESENT_VALUES = new Set(['필요', 'on', '첨부 파일 있음', '허용'])
 
 type StageState = 'done' | 'current' | 'pending'
 

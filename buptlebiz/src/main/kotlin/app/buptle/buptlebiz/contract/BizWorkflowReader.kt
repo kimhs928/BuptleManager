@@ -49,7 +49,7 @@ class BizWorkflowReader(
 				order by p.process_sort, p.id
 				""".trimIndent(),
 				params,
-			) { rs, _ -> attr(rs.getInt("classification"), rs.getString("view_data"), items) }.filterNotNull().distinctBy { it.key }
+			) { rs, _ -> listOfNotNull(attr(rs.getInt("classification"), rs.getString("view_data"), items), deptEditAttr(rs.getString("view_data"))) }.flatten().distinctBy { it.key }
 
 			val users = if (head.workflowId == null || head.rev == null) emptyList() else jdbc.query(
 				"""
@@ -117,6 +117,17 @@ class BizWorkflowReader(
 		return WorkflowAttr(key, item?.label ?: ATTR_LABEL[keyName] ?: keyName, if (multi) "multi" else "single", item?.options.orEmpty(), values)
 	}
 
+	/**
+	 * 부서장 수정 권한. 부서장 승인 단계(key_name = dept_confirm)의 view_data.dept_edit_allow 가 "1" 이면 허용, 그 밖(없음 포함)은 미허용.
+	 * Biz 는 부서장 승인이 필요할 때만 "1" 로 저장한다.
+	 */
+	private fun deptEditAttr(raw: String?): WorkflowAttr? {
+		val node = raw?.let { runCatching { json.readTree(it) }.getOrNull() } ?: return null
+		if (node.get("key_name")?.asText() != "dept_confirm") return null
+		val allowed = node.get("dept_edit_allow")?.let { text(it).trim('"') } == "1"
+		return WorkflowAttr(DEPT_EDIT_ALLOW, DEPT_EDIT_LABEL, "single", listOf(ALLOWED, NOT_ALLOWED), listOf(if (allowed) ALLOWED else NOT_ALLOWED))
+	}
+
 	private fun text(n: JsonNode) = if (n.isString) n.asText() else n.toString()
 
 	private fun ints(rs: ResultSet, column: String): List<Int> = (rs.getArray(column)?.array as? Array<*>)?.mapNotNull { (it as? Number)?.toInt() }.orEmpty()
@@ -129,6 +140,11 @@ class BizWorkflowReader(
 
 	private companion object {
 		const val STOP_GROUP = "CONT_GRP_STS_STOP"
+
+		const val DEPT_EDIT_ALLOW = "dept_edit_allow"
+		const val DEPT_EDIT_LABEL = "부서장 수정 권한"
+		const val ALLOWED = "허용"
+		const val NOT_ALLOWED = "미허용"
 
 		/** 서로 다른 항목(5번, 9번)이 같은 key_name 을 쓰는 키 */
 		val SHARED_KEYS = setOf("user_confirm")
