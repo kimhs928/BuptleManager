@@ -38,7 +38,8 @@ type Props = {
   onReasonChange: (v: string) => void
   onClose: () => void
   /** 실행을 누른 시각('YYYY-MM-DD HH:mm')과 작업 요청자를 넘겨 준다. 히스토리에는 이 값으로 기록한다 */
-  onSave: (at: string, requester: string) => void | Promise<void>
+  /** readonly: 팝업에 '수정불가'로 보인 값 (항목 이름 → 값) */
+  onSave: (at: string, requester: string, readonly: Record<string, string>) => void | Promise<void>
   saving?: boolean
   /** 저장 버튼 문구 (기본: 저장 · 히스토리 기록) */
   saveLabel?: string
@@ -52,6 +53,20 @@ type Props = {
   /** 있으면 변경 항목 위에 전체 초기화 버튼을 보여 준다. 모달 안의 입력을 처음 값으로 되돌린다 */
   onResetAll?: () => void
   children: ReactNode
+}
+
+/** 팝업 안에서 '수정불가'로 표시된 항목(Field readOnlyHint)의 이름과 현재 값을 모은다 */
+function collectReadonly(root: HTMLElement | null): Record<string, string> {
+  const out: Record<string, string> = {}
+  root?.querySelectorAll<HTMLElement>('[data-readonly-label]').forEach((el) => {
+    const label = el.dataset.readonlyLabel ?? ''
+    const control = el.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select')
+    if (!label || !control) return
+    let key = label
+    for (let n = 2; key in out; n++) key = `${label} (${n})`
+    out[key] = control.value
+  })
+  return out
 }
 
 /** 수정 모달 공통 틀 (좌: 입력, 우: 변경 요약·티켓·사유·기록 정보) */
@@ -85,7 +100,7 @@ export function EditModal({
     setBusy(true)
     setError('')
     try {
-      await onSave(formatDateTime(), requester.trim())
+      await onSave(formatDateTime(), requester.trim(), collectReadonly(dialogRef.current))
     } catch (e) {
       setError(e instanceof Error ? e.message : t.saveFailed)
     } finally {

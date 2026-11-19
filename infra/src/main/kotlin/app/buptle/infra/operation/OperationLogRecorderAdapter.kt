@@ -34,10 +34,16 @@ class OperationLogRecorderAdapter(
 			it.targetData = mapOf("name" to record.targetName)
 			it.beforeData = record.before
 			it.afterData = record.after
+			// 항목이 너무 많거나 값이 너무 길면 줄인다
+			it.readonlyData = record.readonly?.entries?.take(MAX_READONLY)?.associate { (k, v) -> k.take(200) to v.take(2000) }?.takeIf { it.isNotEmpty() }
 		}
 		log.targets.add(target)
 		em.persist(log)
 		em.flush()
 		return checkNotNull(log.id)
+	}
+
+	private companion object {
+		const val MAX_READONLY = 100
 	}
 }

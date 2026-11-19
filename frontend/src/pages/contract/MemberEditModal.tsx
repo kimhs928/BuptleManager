@@ -83,7 +83,7 @@ export function MemberEditModal({ member, onClose, onSave }: Props) {
       reason={reason}
       onReasonChange={setReason}
       onClose={onClose}
-      onSave={(_at, requester) => onSave(form, { ticket: ticket.trim(), requester, reason: reason.trim() })}
+      onSave={(_at, requester, readonly) => onSave(form, { ticket: ticket.trim(), requester, reason: reason.trim(), readonly })}
     >
       <FieldGroup title={t.groups.info}>
         <Field label={t.fields.name} readOnlyHint={internal}>

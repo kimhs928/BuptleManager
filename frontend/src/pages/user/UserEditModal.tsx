@@ -60,7 +60,7 @@ export function UserEditModal({ user, onClose, onSave }: Props) {
       reason={reason}
       onReasonChange={setReason}
       onClose={onClose}
-      onSave={(_at, requester) => onSave(form, { ticket: ticket.trim(), requester, reason: reason.trim() })}
+      onSave={(_at, requester, readonly) => onSave(form, { ticket: ticket.trim(), requester, reason: reason.trim(), readonly })}
     >
       <div className="grid grid-cols-2 items-stretch gap-3.5">
         <FieldGroup title={`${t.groups.id} · ${t.idNote}`} className="col-span-2">

@@ -65,7 +65,7 @@ class ContractStubController(
 			OperationRecord(
 				ServicePlatform.BUPTLE_BIZ, schemaName, OperationCategory.CONTRACT, sub, type, contractId, contractName,
 				if (before == null) null else keys.associateWith { b[it] }, keys.associateWith { a[it] },
-				audit.ticket.trim(), audit.requester.trim(), audit.reason.trim(),
+				audit.ticket.trim(), audit.requester.trim(), audit.reason.trim(), audit.readonly,
 			),
 		)
 	}

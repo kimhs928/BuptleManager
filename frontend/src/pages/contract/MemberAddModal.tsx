@@ -116,7 +116,7 @@ export function MemberAddModal({ kind, members, onClose, onSave }: Props) {
     add(f.signType, form.signType, form.signType !== emptyForm.signType, 'signType')
   }
 
-  const save = (_at: string, requester: string) => {
+  const save = (_at: string, requester: string, readonly: Record<string, string>) => {
     const now = formatDateTime().replace(' ', 'T')
     const member: ContractMember = {
       id: `m${members.length + 1}`,
@@ -138,7 +138,7 @@ export function MemberAddModal({ kind, members, onClose, onSave }: Props) {
       updatedAt: now,
       deletedAt: '',
     }
-    return onSave(member, { ticket: ticket.trim(), requester, reason: reason.trim() })
+    return onSave(member, { ticket: ticket.trim(), requester, reason: reason.trim(), readonly })
   }
 
   return (

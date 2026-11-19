@@ -54,7 +54,7 @@ class BizLiveUserController(
 				ServicePlatform.BUPTLE_BIZ, schemaName, OperationCategory.COMPANY, OperationSubCategory.COMPANY_LIVE_USER, OperationType.FORCE_LOGOUT,
 				schemaName, company.name,
 				labels.associateWith { "접속 중" }, labels.associateWith { "로그아웃" },
-				request.audit.ticket.trim(), request.audit.requester.trim(), request.audit.reason.trim(),
+				request.audit.ticket.trim(), request.audit.requester.trim(), request.audit.reason.trim(), request.audit.readonly,
 			),
 		)
 		return ForceLogoutResponse(ended.map { LoggedOutUser("u${it.loginInfoId}", it.name) }, listOf(logId))

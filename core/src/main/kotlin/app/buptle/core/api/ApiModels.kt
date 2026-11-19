@@ -19,6 +19,8 @@ data class AuditRequest(
 	@field:NotBlank
 	@Schema(description = "작업 사유", example = "계약 기간 정정")
 	val reason: String,
+	@Schema(description = "팝업에 '수정불가'로 보인 값 (항목 이름 → 값). 작업 이력에 함께 남긴다", example = "{\"계약 ID\": \"20261020-00001673\"}")
+	val readonly: Map<String, String>? = null,
 )
 
 /** 건수만 함께 주는 목록 응답 */

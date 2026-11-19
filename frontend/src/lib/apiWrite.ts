@@ -1,7 +1,13 @@
 /** 수정·추가 API 호출 공통. 서버가 준 오류 문구를 그대로 올려 준다 */
 
 /** 수정 팝업에서 받은 티켓 · 요청자 · 사유 (서버의 audit 와 같은 모양) */
-export type Audit = { ticket: string; requester: string; reason: string }
+export type Audit = {
+  ticket: string
+  requester: string
+  reason: string
+  /** 팝업에서 '수정불가'로 보여 준 값 (항목 이름 → 값). 작업 이력에 함께 남는다 */
+  readonly?: Record<string, string>
+}
 
 function xsrfHeader(): Record<string, string> {
   const m = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)

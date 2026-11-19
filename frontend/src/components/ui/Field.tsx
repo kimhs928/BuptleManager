@@ -20,7 +20,8 @@ type FieldProps = {
 export function Field({ label, required, readOnlyHint, hint, className, children }: FieldProps) {
   const id = useId()
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
+    // data-readonly-label: 수정 팝업이 저장할 때 '수정불가' 값을 모아 가는 표시
+    <div data-readonly-label={readOnlyHint ? label : undefined} className={cn('flex flex-col gap-1.5', className)}>
       <label htmlFor={id} className={cn('inline-flex items-center gap-2 text-xs font-medium', readOnlyHint ? 'text-ink-4' : 'text-ink-2')}>
         {label}
         {required && <span className="text-danger-ink">*</span>}

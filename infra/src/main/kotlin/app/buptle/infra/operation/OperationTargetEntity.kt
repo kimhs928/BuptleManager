@@ -55,6 +55,11 @@ class OperationTargetEntity(
 	@Column(name = "after_data", columnDefinition = "jsonb")
 	var afterData: Map<String, Any?>? = null
 
+	/** 팝업에 '수정불가'로 보인 값 (항목 이름 → 값). 수정할 수 없어 before/after 에는 없다 */
+	@JdbcTypeCode(SqlTypes.JSON)
+	@Column(name = "readonly_data", columnDefinition = "jsonb")
+	var readonlyData: Map<String, String>? = null
+
 	@CreatedDate
 	@Column(name = "created_at", nullable = false, updatable = false)
 	lateinit var createdAt: Instant

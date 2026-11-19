@@ -54,11 +54,11 @@ export function LiveUsersTab({ company, users, loading, error, onRefresh, onForc
   }
   const closeModal = () => setModalAt(null)
 
-  const confirm = async (_at: string, requester: string) => {
+  const confirm = async (_at: string, requester: string, readonly: Record<string, string>) => {
     // 실패하면 팝업을 닫지 않고 오류를 보여 준다
     await onForceLogout(
       selectedUsers.map((u) => u.id),
-      { ticket: ticket.trim(), requester, reason: reason.trim() },
+      { ticket: ticket.trim(), requester, reason: reason.trim(), readonly },
     )
     setSelected([])
     setTicket('')

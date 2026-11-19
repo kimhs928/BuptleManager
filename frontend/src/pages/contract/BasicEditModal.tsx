@@ -90,7 +90,7 @@ export function BasicEditModal({ contract, onClose, onSave, onGoWorkflow }: Prop
       reason={reason}
       onReasonChange={setReason}
       onClose={onClose}
-      onSave={(_at, requester) => onSave(form, changes.length, { ticket: ticket.trim(), requester, reason: reason.trim() })}
+      onSave={(_at, requester, readonly) => onSave(form, changes.length, { ticket: ticket.trim(), requester, reason: reason.trim(), readonly })}
     >
       <FieldGroup title={t.groups.info}>
         <Field label={t.fields.id} readOnlyHint>

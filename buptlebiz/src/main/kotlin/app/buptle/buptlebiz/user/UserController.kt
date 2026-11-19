@@ -130,7 +130,7 @@ class UserController(
 		val logId = recorder.record(
 			OperationRecord(
 				ServicePlatform.BUPTLE_BIZ, schemaName, OperationCategory.USER, OperationSubCategory.USER_INFO, OperationType.UPDATE, pk.toString(), after.name,
-				keys.associateWith { b[it] }, keys.associateWith { a[it] }, request.audit.ticket.trim(), request.audit.requester.trim(), request.audit.reason.trim(),
+				keys.associateWith { b[it] }, keys.associateWith { a[it] }, request.audit.ticket.trim(), request.audit.requester.trim(), request.audit.reason.trim(), request.audit.readonly,
 			),
 		)
 		return ChangeResponse(after, changed, listOf(logId))

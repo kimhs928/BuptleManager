@@ -58,7 +58,7 @@ export function HistoryEditModal({ row, users, onClose, onSave }: Props) {
       reason={reason}
       onReasonChange={setReason}
       onClose={onClose}
-      onSave={(_at, requester) => onSave({ ...row, user, at: at.replace('T', ' '), deleted: deleted === 'Y', comment }, { ticket: ticket.trim(), requester, reason: reason.trim() })}
+      onSave={(_at, requester, readonly) => onSave({ ...row, user, at: at.replace('T', ' '), deleted: deleted === 'Y', comment }, { ticket: ticket.trim(), requester, reason: reason.trim(), readonly })}
     >
       <FieldGroup title={t.groups.info}>
         <Field label={f.type} readOnlyHint>
