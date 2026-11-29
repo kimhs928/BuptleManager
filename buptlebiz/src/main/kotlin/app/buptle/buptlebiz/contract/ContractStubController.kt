@@ -187,7 +187,7 @@ class ContractStubController(
 		val before = workflowReader.workflow(schemaName, id) ?: notFoundContract()
 		val changed = writer.updateWorkflow(schemaName, id, request) ?: notFoundContract()
 		val after = workflowReader.workflow(schemaName, id) ?: notFoundContract()
-		val logId = log(schemaName, OperationSubCategory.CONTRACT_WORKFLOW_HISTORY_EMAIL, OperationType.UPDATE, contract.contract.id, contract.contract.name, before.attrs.associate { it.key to it.value }, after.attrs.associate { it.key to it.value }, request.audit)
+		val logId = log(schemaName, OperationSubCategory.CONTRACT_WORKFLOW_HISTORY_EMAIL, OperationType.UPDATE, contract.contract.id, contract.contract.name, before.attrs.associate { it.label to it.value }, after.attrs.associate { it.label to it.value }, request.audit)
 		return WorkflowChangeResponse(after, changed, listOf(logId))
 	}
 
