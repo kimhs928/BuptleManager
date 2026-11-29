@@ -4,11 +4,13 @@ import { BuildingIcon, ChevronRightIcon, InfoIcon, SearchIcon } from '../../comp
 import { CompanyShell } from '../../components/layout/CompanyShell'
 import { Button, Card, EmptyState, Select, TextInput } from '../../components/ui'
 import { cn } from '../../lib/cn'
-import { HISTORY_CURRENT_CUSTOMER, HISTORY_CUSTOMERS, HISTORY_FUNCS, HISTORY_USERS, MOCK_HISTORY_RECORDS } from '../../mocks/history'
-import type { HistoryRecord } from '../../mocks/history'
+import { useHistory } from '../../hooks/useHistory'
+import { currentCompany } from '../../lib/selectedCompany'
 import { texts } from '../../texts'
 import { HistoryDetailModal } from './HistoryDetailModal'
 import { CustomerPicker } from './CustomerPicker'
+import { HISTORY_FUNCS } from './historyModel'
+import type { HistoryRecord } from './historyModel'
 import { FuncChip, TypeChip } from './shared'
 
 const t = texts.history
@@ -32,7 +34,7 @@ function conditionFromUrl(): Condition {
   const user = p.get('user') ?? ''
   return {
     ticket: p.get('ticket') ?? '',
-    user: HISTORY_USERS.includes(user) ? user : '',
+    user,
     func: HISTORY_FUNCS.includes(func as (typeof HISTORY_FUNCS)[number]) ? func : '',
     target: p.get('target') ?? '',
     docId: p.get('docId') ?? '',
@@ -77,7 +79,13 @@ const navBtn = 'inline-flex size-[30px] items-center justify-center rounded-ctl 
 /** 처리 내역 히스토리. 기본은 선택한 고객사의 내역, `/history?all`은 고객사를 고르지 않은 화면 */
 export function HistoryPage() {
   const allMode = new URLSearchParams(window.location.search).has('all')
-  const current = HISTORY_CURRENT_CUSTOMER
+  const company = currentCompany()
+  const current = { id: company.schema, name: company.name, code: company.schema }
+  // 선택한 고객사 화면은 그 고객사의 내역만, 전체 화면은 모든 고객사의 내역을 받아 화면에서 거른다
+  const loaded = useHistory(allMode ? {} : { platform: company.platform, schema: company.schema })
+  const records = loaded.records
+  const users = [...new Set(records.map((r) => r.user))].sort()
+  const customers = [...records.reduce((m, r) => (r.customerId ? m.set(r.customerId, { id: r.customerId, name: r.customerName || r.customerId, code: r.customerId, count: (m.get(r.customerId)?.count ?? 0) + 1 }) : m), new Map<string, { id: string; name: string; code: string; count: number }>()).values()]
 
   const [pick, setPick] = useState('')
   const [draft, setDraft] = useState<Condition>(conditionFromUrl)
@@ -86,17 +94,17 @@ export function HistoryPage() {
   const [openId, setOpenId] = useState<number | null>(null)
 
   const scope = allMode ? pick : current.id
-  const scopeCustomer = HISTORY_CUSTOMERS.find((c) => c.id === scope)
+  const scopeCustomer = customers.find((c) => c.id === scope)
   const hasCondition = [applied.ticket, applied.user, applied.func, applied.target, applied.docId, applied.from, applied.to].some((v) => v.trim() !== '')
   const invalid = draft.from !== '' && draft.to !== '' && draft.from > draft.to
 
-  const found = MOCK_HISTORY_RECORDS.filter((r) => (!scope || r.customerId === scope) && matches(r, applied))
+  const found = records.filter((r) => (!scope || r.customerId === scope) && matches(r, applied))
   const list = scope ? found : found.slice(0, ALL_LIMIT)
   const pageCount = Math.max(1, Math.ceil(list.length / PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
   const rows = list.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
   const showCustomer = !scope
-  const detail = openId === null ? null : (MOCK_HISTORY_RECORDS.find((r) => r.id === openId) ?? null)
+  const detail = openId === null ? null : (records.find((r) => r.id === openId) ?? null)
 
   const summary = scope
     ? hasCondition
@@ -204,7 +212,7 @@ export function HistoryPage() {
         >
           {allMode ? (
             <Labeled label={t.search.customer}>
-              <CustomerPicker value={pick} onPick={changePick} />
+              <CustomerPicker value={pick} onPick={changePick} customers={customers} />
             </Labeled>
           ) : (
             <Labeled label={t.search.customer} hint={t.search.customerFixed}>
@@ -221,7 +229,7 @@ export function HistoryPage() {
           <Labeled label={t.search.user} htmlFor="h-user">
             <Select id="h-user" value={draft.user} onChange={(e) => set('user')(e.target.value)}>
               <option value="">{t.search.all}</option>
-              {HISTORY_USERS.map((u) => (
+              {users.map((u) => (
                 <option key={u} value={u}>
                   {u}
                 </option>
@@ -274,7 +282,11 @@ export function HistoryPage() {
           <span className="text-xs text-ink-4">{t.result.readOnly}</span>
         </div>
 
-        {list.length > 0 ? (
+        {loaded.loading || loaded.error ? (
+          <p role={loaded.error ? 'alert' : 'status'} className="m-0 px-5 py-10 text-center text-[13px] text-ink-3">
+            {loaded.error ? t.result.error : t.result.loading}
+          </p>
+        ) : list.length > 0 ? (
           <>
             <div className="overflow-x-auto">
               <table aria-label={t.result.tableLabel} className="w-full min-w-[1100px] border-collapse text-[13px]">

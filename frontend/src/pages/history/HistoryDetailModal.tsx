@@ -1,10 +1,8 @@
-import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { ExpandIcon, LinkIcon } from '../../components/icons'
 import { ViewModal } from '../../components/ui'
 import { cn } from '../../lib/cn'
-import { HISTORY_EMPTY } from '../../mocks/history'
-import type { HistoryDiffKind, HistoryRecord } from '../../mocks/history'
+import { HISTORY_EMPTY } from './historyModel'
+import type { HistoryDiffKind, HistoryRecord } from './historyModel'
 import { texts } from '../../texts'
 import { TypeChip } from './shared'
 
@@ -30,45 +28,6 @@ function Value({ value }: { value: string }) {
   return value === HISTORY_EMPTY ? <span className="text-ink-5">{t.empty}</span> : <>{value}</>
 }
 
-/** Zendesk 채팅 내역. 길어지면 영역 안에서 스크롤하고, 크게 보기로 채팅만 따로 볼 수 있다 */
-function ChatPanel({ record, large }: { record: HistoryRecord; large?: boolean }) {
-  return (
-    <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface px-4 py-3.5">
-      <dl className="m-0 flex flex-wrap gap-x-6 gap-y-1 border-b border-line-soft pb-3 text-[12px]">
-        <span className="inline-flex items-center gap-1.5">
-          <dt className="text-ink-4">{t.zendesk.id}</dt>
-          <dd className="m-0 font-mono font-medium">{record.zendeskId}</dd>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <dt className="text-ink-4">{t.zendesk.status}</dt>
-          <dd className="m-0 inline-flex items-center gap-1.5 font-medium">
-            <span aria-hidden="true" className="size-[7px] rounded-full bg-success" />
-            {t.zendesk.statusValue}
-          </dd>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <dt className="text-ink-4">{t.zendesk.channel}</dt>
-          <dd className="m-0 font-medium">{t.zendesk.channelValue}</dd>
-        </span>
-      </dl>
-      {/* 내용이 많아도 창이 끝없이 길어지지 않도록 높이를 제한한다 */}
-      <ul tabIndex={0} aria-label={t.chatTitle} className={cn('m-0 flex list-none flex-col gap-3 overflow-y-auto p-0 pr-1', large ? 'max-h-none' : 'max-h-[320px]')}>
-        {record.chat.map((c, i) => {
-          const staff = c.from === 'staff'
-          return (
-            <li key={i} className={cn('flex flex-col gap-[3px]', large ? 'max-w-[70%]' : 'max-w-[78%]', staff ? 'items-end self-end' : 'items-start self-start')}>
-              <span className="text-[11px] text-ink-4">
-                <b className="font-semibold text-ink-2">{c.name}</b> · {c.role} · {c.at}
-              </span>
-              <span className={cn('rounded-xl px-3 py-2 leading-normal', large ? 'text-sm' : 'text-[13px]', staff ? 'bg-primary text-white' : 'bg-[#e9e9eb] text-ink')}>{c.text}</span>
-            </li>
-          )
-        })}
-      </ul>
-    </div>
-  )
-}
-
 type Props = {
   record: HistoryRecord
   onClose: () => void
@@ -76,33 +35,17 @@ type Props = {
 
 /** 처리 내역 상세 (항목별 원래 데이터 · 수정한 데이터 · 전체 비교 · Zendesk 채팅 내역) */
 export function HistoryDetailModal({ record, onClose }: Props) {
-  const [expanded, setExpanded] = useState(false)
   const count = (kind: HistoryDiffKind) => record.diffs.filter((d) => d.kind === kind).length
   const changedLabels = new Set(record.diffs.map((d) => d.label))
-
-  // 크게 보기: 채팅만 담은 창으로 바꿔 보여 주고, 닫으면 처리 내역 상세로 돌아간다
-  if (expanded) {
-    return (
-      <ViewModal wide title={t.chatTitle} description={`${record.ticket} · ${record.zendeskId}`} onClose={() => setExpanded(false)}>
-        <ChatPanel record={record} large />
-      </ViewModal>
-    )
-  }
 
   return (
     <ViewModal
       wide
       title={t.title}
-      description={`${record.func} · ${record.type} · ${record.ticket}`}
+      description={`${record.func} · ${record.type} · ${record.ticket || '-'}`}
       onClose={onClose}
-      actions={
-        <a href="#zendesk" className="inline-flex h-[42px] items-center gap-1.5 rounded-ctl border border-line-strong bg-surface px-[18px] text-sm font-medium text-ink hover:bg-hover">
-          {t.openZendesk}
-          <LinkIcon size={13} />
-        </a>
-      }
     >
-      <section aria-label={t.infoTitle} className="flex flex-col gap-2">
+      <section aria-label={t.infoTitle} className="flex shrink-0 flex-col gap-2">
         <h3 className="m-0 text-xs font-semibold text-ink-3">{t.infoTitle}</h3>
         <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl border border-line bg-surface px-4 py-3.5 sm:grid-cols-3">
           <Info label={t.fields.ticket}>
@@ -126,7 +69,7 @@ export function HistoryDetailModal({ record, onClose }: Props) {
         </dl>
       </section>
 
-      <section aria-label={t.diffTitle(record.diffs.length)} className="overflow-hidden rounded-xl border border-line bg-surface">
+      <section aria-label={t.diffTitle(record.diffs.length)} className="shrink-0 overflow-hidden rounded-xl border border-line bg-surface">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line-soft px-3.5 py-2.5">
           <h3 className="m-0 text-xs font-semibold">{t.diffTitle(record.diffs.length)}</h3>
           <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-3">
@@ -159,7 +102,7 @@ export function HistoryDetailModal({ record, onClose }: Props) {
         </ul>
       </section>
 
-      <section aria-label={t.compareTitle} className="flex flex-col gap-2">
+      <section aria-label={t.compareTitle} className="flex shrink-0 flex-col gap-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="m-0 text-xs font-semibold text-ink-3">{t.compareTitle}</h3>
           <span className="text-[11px] text-ink-4">{t.compareHint}</span>
@@ -201,19 +144,12 @@ export function HistoryDetailModal({ record, onClose }: Props) {
         <span className="sr-only">{[...changedLabels].join(', ')}</span>
       </section>
 
-      <section aria-label={t.chatTitle} className="mt-4 flex flex-col gap-2 border-t border-line-soft pt-6">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="m-0 text-xs font-semibold text-ink-3">{t.chatTitle}</h3>
-          <button
-            type="button"
-            onClick={() => setExpanded(true)}
-            className="inline-flex h-7 items-center gap-1.5 rounded-[7px] border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink hover:bg-hover"
-          >
-            <ExpandIcon size={12} />
-            {t.chatExpand}
-          </button>
-        </div>
-        <ChatPanel record={record} />
+      <section aria-label={t.chatTitle} className="mt-4 flex shrink-0 flex-col gap-2 border-t border-line-soft pt-6">
+        <h3 className="m-0 text-xs font-semibold text-ink-3">{t.chatTitle}</h3>
+        <p className="m-0 rounded-xl border border-line bg-surface px-4 py-3.5 text-[13px] text-ink-4">
+          {record.zendeskId ? `${t.zendesk.id} ${record.zendeskId} · ` : ''}
+          {t.chatNotConnected}
+        </p>
       </section>
     </ViewModal>
   )

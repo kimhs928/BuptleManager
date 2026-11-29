@@ -1,23 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { BuildingIcon, ChevronDownIcon, SearchIcon } from '../../components/icons'
 import { cn } from '../../lib/cn'
-import { HISTORY_CUSTOMERS, MOCK_HISTORY_RECORDS } from '../../mocks/history'
 import { texts } from '../../texts'
 
 const t = texts.history
 
-const defaultCount = (id: string) => MOCK_HISTORY_RECORDS.filter((r) => r.customerId === id).length
+/** 고객사 선택지 (처리 내역이 있는 고객사) */
+export type PickerCustomer = { id: string; name: string; code: string; count: number }
 
 type PickerProps = {
   /** 선택된 고객사 ID. 빈 문자열이면 전체 */
   value: string
   onPick: (id: string) => void
-  /** 고객사 옆에 보여 줄 건수. 없으면 처리 내역 건수를 보여 준다 */
-  countOf?: (customerId: string) => number
+  customers: PickerCustomer[]
 }
 
 /** 고객사 선택 목록 (고객사를 고르지 않은 화면의 검색 조건에서 쓴다) */
-export function CustomerPicker({ value, onPick, countOf }: PickerProps) {
+export function CustomerPicker({ value, onPick, customers }: PickerProps) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const ref = useRef<HTMLDivElement>(null)
@@ -37,9 +36,9 @@ export function CustomerPicker({ value, onPick, countOf }: PickerProps) {
     }
   }, [open])
 
-  const picked = HISTORY_CUSTOMERS.find((c) => c.id === value)
+  const picked = customers.find((c) => c.id === value)
   const query = q.trim().toLowerCase()
-  const options = HISTORY_CUSTOMERS.filter((c) => !query || c.name.toLowerCase().includes(query) || c.code.includes(query))
+  const options = customers.filter((c) => !query || c.name.toLowerCase().includes(query) || c.code.includes(query))
   const choose = (id: string) => {
     onPick(id)
     setOpen(false)
@@ -96,7 +95,7 @@ export function CustomerPicker({ value, onPick, countOf }: PickerProps) {
                   <span className="font-medium">{c.name}</span>
                   <span className="font-mono text-[11px] text-ink-4">{c.code}</span>
                 </span>
-                <span className="text-xs tabular-nums text-ink-4">{t.search.customerCount((countOf ?? defaultCount)(c.id))}</span>
+                <span className="text-xs tabular-nums text-ink-4">{t.search.customerCount(c.count)}</span>
               </button>
             ))}
             {options.length === 0 && <span className="px-2.5 py-3 text-center text-xs text-ink-4">{t.search.customerEmpty}</span>}
