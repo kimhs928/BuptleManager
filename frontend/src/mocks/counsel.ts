@@ -71,29 +71,14 @@ export type CounselMember = {
   approvalType: CounselApprovalType | ''
   /** 승인 내역. 승인 절차에 없는 유저는 빈 문자열 */
   approvalStatus: CounselApprovalStatus | ''
+  /** 승인 내역 코드. 색 구분에 쓴다 */
+  approvalStatusCode: string
   deleted: boolean
   /** YYYY-MM-DD HH:mm. 삭제되지 않았으면 deletedAt 은 빈 문자열 */
   createdAt: string
   updatedAt: string
   deletedAt: string
 }
-
-
-
-export type DirectoryUser = { userId: string; name: string; email: string; company: string; phone: string; dept: string }
-
-/** 참여 유저 추가 시 이름 · 이메일 · user_id 일치 여부를 확인하는 사내 유저 목록 */
-export const MOCK_DIRECTORY_USERS: DirectoryUser[] = [
-  { userId: 'A00112', name: '박지훈', email: 'jihoon.park@acetech.co.kr', company: '에이스테크놀로지(주)', phone: '010-2345-6789', dept: '구매팀' },
-  { userId: 'A00145', name: '이민수', email: 'minsu.lee@acetech.co.kr', company: '에이스테크놀로지(주)', phone: '010-3456-7890', dept: '법무팀' },
-  { userId: 'A00203', name: '김효선', email: 'kimhs928@acetech.co.kr', company: '에이스테크놀로지(주)', phone: '010-9284-1130', dept: '법무팀' },
-  { userId: 'A00256', name: '최서연', email: 'seoyeon.choi@acetech.co.kr', company: '에이스테크놀로지(주)', phone: '010-4471-2058', dept: '인사팀' },
-  { userId: 'A00271', name: '정우진', email: 'woojin.jung@acetech.co.kr', company: '에이스테크놀로지(주)', phone: '010-6612-7740', dept: '재무팀' },
-  { userId: 'A00318', name: '오세라', email: 'sera.oh@acetech.co.kr', company: '에이스테크놀로지(주)', phone: '010-3390-5521', dept: '법무팀' },
-  { userId: 'A00187', name: '한도윤', email: 'doyoon.han@acetech.co.kr', company: '에이스테크놀로지(주)', phone: '010-1122-3344', dept: '경영지원실' },
-  { userId: 'A00342', name: '윤태호', email: 'taeho.yoon@acetech.co.kr', company: '에이스테크놀로지(주)', phone: '010-8813-4467', dept: '노무팀' },
-  { userId: 'A00365', name: '강민지', email: 'minji.kang@acetech.co.kr', company: '에이스테크놀로지(주)', phone: '010-2058-9936', dept: '경영지원실' },
-]
 
 export type CounselWorkflowAttr = {
   key: string
@@ -123,13 +108,13 @@ export type CounselHistoryRow = {
   /** 프로세스 단계가 실제로 바뀐 이력인지. 서버가 구분해서 내려준다 */
   stageMove: boolean
   user: string
+  /** "코멘트 추가" 이력이 복사해 둔 댓글 ID. 아니면 빈 문자열 */
+  replyId?: string
+  /** 타임라인에 보여 줄 첨부파일 */
+  extra?: { attachments?: { id: number; name: string }[] }
 }
 
-/** 히스토리 액션 유저로 선택할 수 있는 이름 */
-export const MOCK_COUNSEL_HISTORY_USERS = ['김효선', '박부장', '이법무', '장변호사', '최법무', '오재무', '한보안']
-
 export type CommentType = string
-
 
 /** 질문 · 답변에 달린 댓글 */
 export type CounselReply = {
@@ -145,6 +130,8 @@ export type CounselComment = {
   id: string
   text: string
   type: CommentType
+  /** 질문 · 답변 구분 코드 (counsel_bccontent.status) */
+  typeCode: string
   author: string
   /** YYYY-MM-DD HH:mm */
   at: string
@@ -155,5 +142,7 @@ export type CounselComment = {
   /** 이 코멘트가 연결된 진행 히스토리 ID. 프로세스 탭의 해당 히스토리에 노출된다 */
   historyId: string
   /** 이 코멘트에 달린 댓글. 없으면 빈 배열 */
+  /** 취소선 처리한 답변 */
+  struck: boolean
   replies: CounselReply[]
 }

@@ -57,6 +57,7 @@ export function ExternalMemberAddModal({ members, onClose, onSave }: Props) {
         sysRoles: [],
         approvalType: '',
         approvalStatus: '',
+        approvalStatusCode: '',
         deleted: false,
         createdAt: now,
         updatedAt: now,

@@ -28,7 +28,7 @@ const ComponentGallery = import.meta.env.DEV ? lazy(() => import('./pages/Compon
 const companyTabs: CompanyTab[] = ['basic', 'config', 'users']
 const contractTabs: ContractTab[] = ['basic', 'members', 'workflow', 'documents', 'emails']
 
-const counselTabs: CounselTab[] = ['basic', 'members', 'process', 'comments']
+const counselTabs: CounselTab[] = ['basic', 'members', 'process', 'documents', 'comments']
 const lawsuitTabs: LawsuitTab[] = ['basic', 'members', 'emails']
 
 const loginViews: LoginView[] = ['login', 'network', 'denied']

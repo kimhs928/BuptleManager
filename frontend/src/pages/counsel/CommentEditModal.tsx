@@ -3,6 +3,7 @@ import { EditModal, Field, FieldGroup, Select, Textarea, TextInput } from '../..
 import type { Change } from '../../components/ui'
 import { formatDateTime } from '../../lib/date'
 import type { CounselComment } from '../../mocks/counsel'
+import type { Audit } from '../../lib/apiWrite'
 import { texts } from '../../texts'
 import { makeAudit } from '../contract/audit'
 
@@ -12,12 +13,11 @@ type Props = {
   counselId: string
   comment: CounselComment
   onClose: () => void
-  onSave: (next: CounselComment, ticket: string) => void
+  onSave: (next: CounselComment, audit: Audit) => Promise<void>
 }
 
 /** 자문 코멘트 수정. 내용과 삭제 유무만 바꿀 수 있다 */
 export function CommentEditModal({ counselId, comment, onClose, onSave }: Props) {
-  const [text, setText] = useState(comment.text)
   const [deleted, setDeleted] = useState(comment.deleted)
   const [ticket, setTicket] = useState('')
   const [reason, setReason] = useState('')
@@ -25,19 +25,13 @@ export function CommentEditModal({ counselId, comment, onClose, onSave }: Props)
 
   const deletedText = (v: boolean) => t.deletedOptions[String(v) as 'true' | 'false']
   const changes: Change[] = []
-  if (text !== comment.text) changes.push({ field: t.fields.text, before: comment.text, after: text, reset: () => setText(comment.text) })
   if (deleted !== comment.deleted) changes.push({ field: t.fields.deleted, before: deletedText(comment.deleted), after: deletedText(deleted), reset: () => setDeleted(comment.deleted) })
 
   const resetAll = () => {
-    setText(comment.text)
     setDeleted(comment.deleted)
   }
 
-  const save = () => {
-    // 수정일은 저장 시각으로 갱신하고, 삭제 상태가 바뀌면 삭제일도 맞춘다
-    const now = formatDateTime()
-    onSave({ ...comment, text, deleted, updatedAt: now, deletedAt: deleted === comment.deleted ? comment.deletedAt : deleted ? now : '' }, ticket.trim())
-  }
+  const save = (_at: string, requester: string, readonly: Record<string, string>) => onSave({ ...comment, deleted }, { ticket: ticket.trim(), requester, reason: reason.trim(), readonly })
 
   return (
     <EditModal
@@ -46,7 +40,6 @@ export function CommentEditModal({ counselId, comment, onClose, onSave }: Props)
       saveLabel="실행"
       changes={changes}
       onResetAll={resetAll}
-      canSubmit={text.trim() !== ''}
       audit={makeAudit(t.action, openedAt)}
       ticket={ticket}
       onTicketChange={setTicket}
@@ -68,8 +61,8 @@ export function CommentEditModal({ counselId, comment, onClose, onSave }: Props)
       </FieldGroup>
 
       <FieldGroup title={t.groups.comment} columns={1}>
-        <Field label={t.fields.text} required>
-          {(id) => <Textarea id={id} rows={4} value={text} onChange={(e) => setText(e.target.value)} />}
+        <Field label={t.fields.text} readOnlyHint hint={t.textLocked}>
+          {(id) => <Textarea id={id} rows={4} readOnly value={comment.text} />}
         </Field>
       </FieldGroup>
 

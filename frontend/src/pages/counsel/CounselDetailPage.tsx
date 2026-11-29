@@ -1,3 +1,9 @@
+import { counselApi } from '../../lib/counselApi'
+import type { CounselAttachmentApi, CounselBasicExtraApi, CounselOpinionApi } from '../../lib/counselApi'
+import { CounselDocumentsTab, CounselExtraInfo, CounselOpinions } from './sections'
+import type { CounselHistoryUpdateBody, CounselMemberUpdateBody, CounselUpdateBody } from '../../lib/counselApi'
+import { diffOf, localToIso } from '../../lib/apiWrite'
+import type { Audit } from '../../lib/apiWrite'
 import { useState } from 'react'
 import { CloseIcon, SearchIcon } from '../../components/icons'
 import { CompanyShell } from '../../components/layout/CompanyShell'
@@ -5,7 +11,7 @@ import { Button } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import { useCounselBundle } from '../../hooks/useCounselBundle'
 import type { CaseEmail } from '../../mocks/contract'
-import type { CounselComment, CounselDetail, CounselHistoryRow, CounselMember, CounselWorkflow } from '../../mocks/counsel'
+import type { CounselComment, CounselDetail, CounselHistoryRow, CounselMember, CounselWorkflow, CounselReply } from '../../mocks/counsel'
 import { texts } from '../../texts'
 import { BasicTab } from './BasicTab'
 import { CommentsTab } from './CommentsTab'
@@ -13,15 +19,15 @@ import { MembersTab } from './MembersTab'
 import { ProcessTab } from './ProcessTab'
 import { StatusDot } from './shared'
 import { currentCompany, replaceUrl } from '../../lib/selectedCompany'
-import { toCounselDetail, toEmail, toHistoryRow, toMember, toProcess } from './counselAdapter'
+import { toComment, toCounselDetail, toEmail, toHistoryRow, toMember, toProcess } from './counselAdapter'
 import type { ProcessView } from './counselAdapter'
 
 const t = texts.counsel
 
 /** 기본 정보 · 참여 유저 · 프로세스 · 히스토리 · 코멘트 */
-export type CounselTab = 'basic' | 'members' | 'process' | 'comments'
+export type CounselTab = 'basic' | 'members' | 'process' | 'documents' | 'comments'
 
-const tabKeys: CounselTab[] = ['basic', 'members', 'process', 'comments']
+const tabKeys: CounselTab[] = ['basic', 'members', 'process', 'documents', 'comments']
 
 type Props = {
   /** 보여 줄 자문 ID */
@@ -45,6 +51,10 @@ export function CounselDetailPage({ counselId, initialTab = 'basic' }: Props) {
         initialHistory={data.history.map(toHistoryRow)}
         processView={toProcess(data.process)}
         emails={data.emails.map(toEmail)}
+        initialComments={data.comments.map(toComment)}
+        extra={data.extra}
+        attachments={data.attachments}
+        opinions={data.opinions}
         initialTab={initialTab}
       />
     )
@@ -71,20 +81,82 @@ type ViewProps = {
   initialHistory: CounselHistoryRow[]
   processView: ProcessView
   emails: CaseEmail[]
+  initialComments: CounselComment[]
+  extra: CounselBasicExtraApi
+  attachments: CounselAttachmentApi[]
+  opinions: CounselOpinionApi
   initialTab: CounselTab
 }
 
-function CounselDetailView({ initial, initialMembers, initialHistory, processView, emails, initialTab }: ViewProps) {
+function CounselDetailView({ initial, initialMembers, initialHistory, processView, emails, initialComments, extra, attachments, opinions, initialTab }: ViewProps) {
   const counselId = initial.id
   const [tab, setTab] = useState<CounselTab>(initialTab)
   const [counsel, setCounsel] = useState<CounselDetail>(initial)
   const [members, setMembers] = useState<CounselMember[]>(initialMembers)
   const workflow: CounselWorkflow = processView.workflow
   const [history, setHistory] = useState<CounselHistoryRow[]>(initialHistory)
-  // 코멘트는 아직 Biz 와 연결하지 않았다
-  const [comments, setComments] = useState<CounselComment[]>([])
+  const [comments, setComments] = useState<CounselComment[]>(initialComments)
   const [toast, setToast] = useState('')
   const [query, setQuery] = useState(counselId)
+
+  const schema = currentCompany().schema
+  const iso = (local: string) => localToIso(local.replace(' ', 'T'))
+
+  // 저장은 바뀐 값만 보내고, 서버가 돌려준 값으로 화면을 다시 맞춘다
+  const saveBasic = async (next: CounselDetail, count: number, audit: Audit) => {
+    const body: CounselUpdateBody = { ...diffOf(counsel, next, ['name', 'status', 'counselType', 'showRangeType', 'deleted']), audit }
+    if (next.projects.join('|') !== counsel.projects.join('|')) body.projects = next.projects
+    if (next.createdAt !== counsel.createdAt) body.createdAt = iso(next.createdAt)
+    if (next.updatedAt !== counsel.updatedAt) body.updatedAt = iso(next.updatedAt)
+    const res = await counselApi.update(schema, counselId, body)
+    setCounsel(toCounselDetail(res.item))
+    setToast(t.toast.basicSaved(res.changeCount || count, audit.ticket))
+  }
+
+  const saveMember = async (next: CounselMember, audit: Audit) => {
+    const before = members.find((m) => m.id === next.id)
+    if (!before) return
+    const body: CounselMemberUpdateBody = { ...diffOf(before, next, ['dept', 'phone', 'deleted']), audit }
+    const saved = toMember((await counselApi.updateMember(schema, counselId, next.id, body)).item)
+    setMembers((prev) => prev.map((m) => (m.id === saved.id ? saved : m)))
+    setToast(t.toast.memberSaved(saved.name, audit.ticket))
+  }
+
+  const replaceMember = async (memberId: string, role: string, userId: string, audit: Audit) => {
+    const res = await counselApi.replaceMember(schema, counselId, { memberId, role, userId, audit })
+    setMembers(res.item.map(toMember))
+    setToast(t.toast.memberReplaced(role, audit.ticket))
+  }
+
+  const saveHistory = async (next: CounselHistoryRow, fields: string[], audit: Audit) => {
+    const before = history.find((h) => h.id === next.id)
+    if (!before) return
+    const body: CounselHistoryUpdateBody = { ...diffOf(before, next, ['user', 'deleted', 'comment']), audit }
+    if (next.at !== before.at) body.at = iso(next.at)
+    const saved = toHistoryRow((await counselApi.updateHistory(schema, counselId, next.id, body)).item)
+    // 본문은 수정 응답과 상관없이 그대로 둔다
+    setHistory((prev) => prev.map((h) => (h.id === saved.id ? { ...saved, body: h.body } : h)))
+    if (saved.replyId) {
+      setComments((prev) => prev.map((c) => ({ ...c, replies: c.replies.map((r) => (r.id === saved.replyId ? { ...r, text: saved.comment, deleted: saved.deleted } : r)) })))
+    }
+    setToast(t.toast.historySaved(saved.action, fields.join(', '), audit.ticket))
+  }
+
+  const saveComment = async (next: CounselComment, audit: Audit) => {
+    const res = await counselApi.updateComment(schema, counselId, next.id, { deleted: next.deleted, audit })
+    const saved = toComment(res.item)
+    setComments((prev) => prev.map((c) => (c.id === saved.id ? saved : c)))
+    setToast(t.toast.commentSaved(audit.ticket))
+  }
+
+  const saveReply = async (commentId: string, next: CounselReply, audit: Audit) => {
+    const before = comments.find((c) => c.id === commentId)?.replies.find((r) => r.id === next.id)
+    if (!before) return
+    await counselApi.updateReply(schema, counselId, commentId, next.id, { ...diffOf(before, next, ['text', 'deleted']), audit })
+    setComments((prev) => prev.map((c) => (c.id === commentId ? { ...c, replies: c.replies.map((r) => (r.id === next.id ? next : r)) } : c)))
+    setHistory((prev) => prev.map((h) => (h.replyId === next.id ? { ...h, comment: next.text, deleted: next.deleted } : h)))
+    setToast(t.toast.replySaved(audit.ticket))
+  }
 
   const changeTab = (next: CounselTab) => {
     setTab(next)
@@ -92,7 +164,7 @@ function CounselDetailView({ initial, initialMembers, initialHistory, processVie
     replaceUrl(`/counsel/${encodeURIComponent(counsel.id)}`, next === 'basic' ? {} : { tab: next })
   }
 
-  const counts: Partial<Record<CounselTab, number>> = { members: members.length, comments: comments.length }
+  const counts: Partial<Record<CounselTab, number>> = { members: members.length, documents: attachments.length, comments: comments.length }
 
   return (
     <CompanyShell active="counsel" trail={[{ label: t.breadcrumb.features }, { label: t.breadcrumb.counsel, href: '/counsel' }, { label: counsel.id }]}>
@@ -179,55 +251,31 @@ function CounselDetailView({ initial, initialMembers, initialHistory, processVie
 
         <div id="counsel-tabpanel" role="tabpanel" aria-labelledby={`counsel-tab-${tab}`}>
           {tab === 'basic' && (
-            <BasicTab
-              counsel={counsel}
-              onSave={(next, count, ticket) => {
-                setCounsel(next)
-                setToast(t.toast.basicSaved(count, ticket))
-              }}
-            />
+            <div className="flex flex-col gap-6">
+              <BasicTab counsel={counsel} onSave={saveBasic} />
+              <CounselExtraInfo extra={extra} />
+            </div>
           )}
-          {tab === 'members' && (
-            <MembersTab
-              counselId={counsel.id}
-              members={members}
-              onEdit={(next, ticket) => {
-                setMembers((prev) => prev.map((m) => (m.id === next.id ? next : m)))
-                setToast(t.toast.memberSaved(next.name, ticket))
-              }}
-              onAdd={(member, ticket) => {
-                setMembers((prev) => [...prev, member])
-                setToast(t.toast.memberAdded(member.name, ticket))
-              }}
-            />
-          )}
+          {tab === 'documents' && <CounselDocumentsTab files={attachments} />}
+          {tab === 'members' && <MembersTab counselId={counsel.id} members={members} onEdit={saveMember} onReplace={replaceMember} />}
           {tab === 'process' && (
             <ProcessTab
               counselId={counsel.id}
+              status={counsel.status}
               workflow={workflow}
               history={history}
               comments={comments}
               emails={emails}
               guide={processView.guide}
-              onSaveRow={(next, fields, ticket) => {
-                setHistory((prev) => prev.map((h) => (h.id === next.id ? next : h)))
-                setToast(t.toast.historySaved(next.action, fields.join(', '), ticket))
-              }}
+              users={[...new Set(members.filter((m) => m.userId).map((m) => m.name))]}
+              onSaveRow={saveHistory}
             />
           )}
           {tab === 'comments' && (
-            <CommentsTab
-              counselId={counsel.id}
-              comments={comments}
-              onEdit={(next, ticket) => {
-                setComments((prev) => prev.map((c) => (c.id === next.id ? next : c)))
-                setToast(t.toast.commentSaved(ticket))
-              }}
-              onEditReply={(commentId, next, ticket) => {
-                setComments((prev) => prev.map((c) => (c.id === commentId ? { ...c, replies: c.replies.map((r) => (r.id === next.id ? next : r)) } : c)))
-                setToast(t.toast.replySaved(ticket))
-              }}
-            />
+            <div className="flex flex-col gap-7">
+              <CommentsTab counselId={counsel.id} comments={comments} onEdit={saveComment} onEditReply={saveReply} />
+              <CounselOpinions opinions={opinions} />
+            </div>
           )}
         </div>
       </div>

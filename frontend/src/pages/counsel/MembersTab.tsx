@@ -5,11 +5,12 @@ import { Button, SegmentedControl } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import type { CounselMember } from '../../mocks/counsel'
 import type { MemberKind } from '../../mocks/contract'
+import type { Audit } from '../../lib/apiWrite'
 import { texts } from '../../texts'
 import { deletedName } from '../contract/format'
 import { DeletedBadge } from '../contract/shared'
-import { ExternalMemberAddModal } from './ExternalMemberAddModal'
 import { MemberAddModal } from './MemberAddModal'
+import { MemberReplaceModal } from './MemberReplaceModal'
 import { MemberEditModal } from './MemberEditModal'
 
 const t = texts.counsel.members
@@ -17,12 +18,18 @@ const t = texts.counsel.members
 /** 사내 유저는 user_id(사번)를 가진다. 없으면 외부 유저 */
 const kindOf = (m: CounselMember): MemberKind => (m.userId ? 'internal' : 'external')
 
+/** 추가할 수 있는 구분. 외부 유저는 Biz 에 저장할 곳이 없어 감춰 둔다 */
+const ADD_KINDS: MemberKind[] = ['internal']
+/** 자문 참여 유저 추가는 막아 둔다 (화면 코드는 남긴다) */
+const ADD_ENABLED: boolean = false
+
+/** 승인 내역 코드(counsel_bapproval.status)별 색. 이름은 enum 표에서 온다 */
 const approvalTone: Record<string, string> = {
-  등록: 'bg-[#f2f2f5] text-ink-3',
-  요청: 'bg-warn-soft text-warn-ink',
-  승인: 'bg-success-soft text-success-ink',
-  '부결/반려': 'bg-danger-soft text-danger-ink',
-  '자문 중단': 'bg-[#f2f2f5] text-ink-4',
+  REGISTERED: 'bg-[#f2f2f5] text-ink-3',
+  REQUESTED: 'bg-warn-soft text-warn-ink',
+  CONFIRMED: 'bg-success-soft text-success-ink',
+  REJECTED: 'bg-danger-soft text-danger-ink',
+  STOP: 'bg-[#f2f2f5] text-ink-4',
 }
 
 /** 작은 항목 이름표 */
@@ -117,7 +124,7 @@ function MemberCard({ m, onEdit }: { m: CounselMember; onEdit: () => void }) {
             <dt className="text-xs text-ink-3">{t.cells.approvalStatus}</dt>
             <dd className="m-0 min-h-[1lh]">
               {m.approvalStatus && (
-                <span className={cn('inline-flex items-center rounded-full px-[9px] py-[3px] text-[11px] font-semibold', m.deleted ? 'bg-[#f2f2f5] text-ink-4' : (approvalTone[m.approvalStatus] ?? 'bg-[#f2f2f5] text-ink-3'))}>{m.approvalStatus}</span>
+                <span className={cn('inline-flex items-center rounded-full px-[9px] py-[3px] text-[11px] font-semibold', m.deleted ? 'bg-[#f2f2f5] text-ink-4' : (approvalTone[m.approvalStatusCode] ?? 'bg-[#f2f2f5] text-ink-3'))}>{m.approvalStatus}</span>
               )}
             </dd>
           </dl>
@@ -142,12 +149,13 @@ function MemberCard({ m, onEdit }: { m: CounselMember; onEdit: () => void }) {
 type Props = {
   counselId: string
   members: CounselMember[]
-  onEdit: (next: CounselMember, ticket: string) => void
-  onAdd: (member: CounselMember, ticket: string) => void
+  onEdit: (next: CounselMember, audit: Audit) => Promise<void>
+  onAdd?: (userId: string, roles: string[], audit: Audit) => Promise<void>
+  onReplace: (memberId: string, role: string, userId: string, audit: Audit) => Promise<void>
 }
 
 /** 참여 유저 탭 */
-export function MembersTab({ counselId, members, onEdit, onAdd }: Props) {
+export function MembersTab({ counselId, members, onEdit, onAdd, onReplace }: Props) {
   const [editing, setEditing] = useState<CounselMember | null>(null)
   const [adding, setAdding] = useState<MemberKind | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -157,6 +165,7 @@ export function MembersTab({ counselId, members, onEdit, onAdd }: Props) {
   // 내부 유저 / 외부 유저 필터. 빈 문자열이면 전체
   const [kindFilter, setKindFilter] = useState<'' | MemberKind>('')
   const menuRef = useRef<HTMLDivElement>(null)
+  const [replacing, setReplacing] = useState(false)
 
   // 메뉴 바깥을 누르거나 Esc를 누르면 닫는다
   useEffect(() => {
@@ -188,35 +197,40 @@ export function MembersTab({ counselId, members, onEdit, onAdd }: Props) {
           </h2>
           <span className="text-xs tabular-nums text-ink-4">{t.summary(shown.length, internalCount, shown.length - internalCount)}</span>
         </div>
-        <div ref={menuRef} className="relative">
-          <Button aria-haspopup="menu" aria-expanded={menuOpen} icon={<PlusIcon size={14} strokeWidth={2.4} />} onClick={() => setMenuOpen((v) => !v)} className="h-9 rounded-ctl px-[18px] font-semibold">
-            {t.add}
-          </Button>
-          {menuOpen && (
-            <div role="menu" className="absolute right-0 top-[42px] z-10 flex w-[232px] flex-col gap-px rounded-xl bg-surface p-[5px] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.22),0_0_0_0.5px_rgba(0,0,0,0.1)]">
-              {(['internal', 'external'] as const).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false)
-                    setAdding(k)
-                  }}
-                  className="flex items-center gap-2.5 rounded-ctl px-2.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-hover"
-                >
-                  <span aria-hidden="true" className={cn('inline-flex size-[26px] shrink-0 items-center justify-center rounded-[7px] bg-[#f2f2f5] text-xs font-bold', k === 'internal' ? 'text-ink' : 'text-ink-2')}>
-                    {t.kind[k].slice(0, 1)}
-                  </span>
-                  <span className="flex flex-col gap-px leading-tight">
-                    <span>{t.menu[k]}</span>
-                    {k === 'internal' && <span className="text-[11px] font-normal text-ink-4">{t.menuInternalHint}</span>}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <Button onClick={() => setReplacing(true)} className="h-9 rounded-ctl px-[18px] font-semibold">
+          {texts.counsel.memberReplace.title}
+        </Button>
+        {ADD_ENABLED && (
+          <div ref={menuRef} className="relative">
+            <Button aria-haspopup="menu" aria-expanded={menuOpen} icon={<PlusIcon size={14} strokeWidth={2.4} />} onClick={() => setMenuOpen((v) => !v)} className="h-9 rounded-ctl px-[18px] font-semibold">
+              {t.add}
+            </Button>
+            {menuOpen && (
+              <div role="menu" className="absolute right-0 top-[42px] z-10 flex w-[232px] flex-col gap-px rounded-xl bg-surface p-[5px] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.22),0_0_0_0.5px_rgba(0,0,0,0.1)]">
+                {(ADD_KINDS).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      setAdding(k)
+                    }}
+                    className="flex items-center gap-2.5 rounded-ctl px-2.5 py-2 text-left text-[13px] font-medium text-ink hover:bg-hover"
+                  >
+                    <span aria-hidden="true" className={cn('inline-flex size-[26px] shrink-0 items-center justify-center rounded-[7px] bg-[#f2f2f5] text-xs font-bold', k === 'internal' ? 'text-ink' : 'text-ink-2')}>
+                      {t.kind[k].slice(0, 1)}
+                    </span>
+                    <span className="flex flex-col gap-px leading-tight">
+                      <span>{t.menu[k]}</span>
+                      {k === 'internal' && <span className="text-[11px] font-normal text-ink-4">{t.menuInternalHint}</span>}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col rounded-card border border-line bg-surface shadow-card">
@@ -268,9 +282,19 @@ export function MembersTab({ counselId, members, onEdit, onAdd }: Props) {
           counselId={counselId}
           member={editing}
           onClose={() => setEditing(null)}
-          onSave={(next, ticket) => {
-            onEdit(next, ticket)
+          onSave={async (next, audit) => {
+            await onEdit(next, audit)
             setEditing(null)
+          }}
+        />
+      )}
+      {replacing && (
+        <MemberReplaceModal
+          members={members}
+          onClose={() => setReplacing(false)}
+          onSave={async (memberId, role, userId, audit) => {
+            await onReplace(memberId, role, userId, audit)
+            setReplacing(false)
           }}
         />
       )}
@@ -278,18 +302,8 @@ export function MembersTab({ counselId, members, onEdit, onAdd }: Props) {
         <MemberAddModal
           members={members}
           onClose={() => setAdding(null)}
-          onSave={(member, ticket) => {
-            onAdd(member, ticket)
-            setAdding(null)
-          }}
-        />
-      )}
-      {adding === 'external' && (
-        <ExternalMemberAddModal
-          members={members}
-          onClose={() => setAdding(null)}
-          onSave={(member, ticket) => {
-            onAdd(member, ticket)
+          onSave={async (userId, roles, audit) => {
+            await onAdd?.(userId, roles, audit)
             setAdding(null)
           }}
         />

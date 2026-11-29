@@ -1,12 +1,11 @@
 import { useState } from 'react'
-import { CheckGroup, EditModal, Field, FieldGroup, GroupField, Select, TextInput } from '../../components/ui'
+import { Alert, EditModal, Field, FieldGroup, Select, TextInput } from '../../components/ui'
 import type { Change } from '../../components/ui'
 import { formatDateTime } from '../../lib/date'
-import { useEnumLabels } from '../../hooks/useEnumLabels'
 import type { CounselMember } from '../../mocks/counsel'
 import { texts } from '../../texts'
 import { makeAudit } from '../contract/audit'
-import { stamp } from '../contract/memberStamp'
+import type { Audit } from '../../lib/apiWrite'
 import { joinList } from '../contract/format'
 
 const t = texts.counsel.memberEdit
@@ -15,14 +14,12 @@ type Props = {
   counselId: string
   member: CounselMember
   onClose: () => void
-  onSave: (next: CounselMember, ticket: string) => void
+  onSave: (next: CounselMember, audit: Audit) => Promise<void>
 }
 
 /** 자문 참여 유저 수정 */
 export function MemberEditModal({ counselId, member, onClose, onSave }: Props) {
   const [form, setForm] = useState<CounselMember>(member)
-  // 역할 선택지와 이름은 enum 표(DB)에서 읽는다. 외부 변호사도 Biz 의 사내 유저라서 모든 역할을 고를 수 있다
-  const allRoles = useEnumLabels('BIZ_COUNSEL_PARTICIPANT_ROLE').options.map((o) => o.label)
   const [ticket, setTicket] = useState('')
   const [reason, setReason] = useState('')
   const [openedAt] = useState(() => formatDateTime())
@@ -34,12 +31,8 @@ export function MemberEditModal({ counselId, member, onClose, onSave }: Props) {
   const resetAll = () => setForm(member)
 
   const changes: Change[] = []
-  if (form.company !== member.company) changes.push({ field: t.fields.company, before: member.company, after: form.company, reset: reset('company') })
   if (form.phone !== member.phone) changes.push({ field: t.fields.phone, before: member.phone, after: form.phone, reset: reset('phone') })
   if (form.dept !== member.dept) changes.push({ field: t.fields.dept, before: member.dept, after: form.dept, reset: reset('dept') })
-  if (joinList(form.roles, texts.counsel.none) !== joinList(member.roles, texts.counsel.none)) {
-    changes.push({ field: t.fields.roles, before: joinList(member.roles, texts.counsel.none), after: joinList(form.roles, texts.counsel.none), reset: reset('roles') })
-  }
   if (form.deleted !== member.deleted) changes.push({ field: t.fields.deleted, before: deletedText(member.deleted), after: deletedText(form.deleted), reset: reset('deleted') })
 
   return (
@@ -55,8 +48,9 @@ export function MemberEditModal({ counselId, member, onClose, onSave }: Props) {
       reason={reason}
       onReasonChange={setReason}
       onClose={onClose}
-      onSave={() => onSave({ ...form, ...stamp(member, form.deleted) }, ticket.trim())}
+      onSave={(_at, requester, readonly) => onSave(form, { ticket: ticket.trim(), requester, reason: reason.trim(), readonly })}
     >
+      <Alert tone="info">{t.profileNote}</Alert>
       <FieldGroup title={t.groups.info}>
         <Field label={t.fields.name} readOnlyHint>
           {(id) => <TextInput id={id} readOnly value={member.name} />}
@@ -76,15 +70,15 @@ export function MemberEditModal({ counselId, member, onClose, onSave }: Props) {
         <Field label={t.fields.approvalStatus} readOnlyHint>
           {(id) => <TextInput id={id} readOnly value={member.approvalStatus || '-'} />}
         </Field>
-        <Field label={t.fields.company}>{(id) => <TextInput id={id} value={form.company} onChange={(e) => set('company', e.target.value)} />}</Field>
+        <Field label={t.fields.company} readOnlyHint>{(id) => <TextInput id={id} readOnly value={member.company || '-'} />}</Field>
         <Field label={t.fields.phone}>{(id) => <TextInput id={id} type="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} />}</Field>
         <Field label={t.fields.dept}>{(id) => <TextInput id={id} value={form.dept} onChange={(e) => set('dept', e.target.value)} />}</Field>
       </FieldGroup>
 
       <FieldGroup title={t.groups.roles} columns={1}>
-        <GroupField label={t.fields.roles} hint={t.rolesNote}>
-          <CheckGroup label={t.fields.roles} options={allRoles} value={form.roles} onChange={(v) => set('roles', v)} />
-        </GroupField>
+        <Field label={t.fields.roles} readOnlyHint hint={t.rolesLocked}>
+          {(id) => <TextInput id={id} readOnly value={joinList(member.roles, texts.counsel.none)} />}
+        </Field>
       </FieldGroup>
 
       <FieldGroup title={t.groups.deleted} columns={1}>

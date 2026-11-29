@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { EditModal, Field, FieldGroup, Select, Textarea, TextInput } from '../../components/ui'
+import { EditModal, Field, FieldGroup, Select, TextInput, RichTextEditor } from '../../components/ui'
 import type { Change } from '../../components/ui'
 import { formatDateTime } from '../../lib/date'
 import type { CounselComment, CounselReply } from '../../mocks/counsel'
+import type { Audit } from '../../lib/apiWrite'
+import { htmlToPlain } from '../../lib/safeHtml'
 import { texts } from '../../texts'
 import { makeAudit } from '../contract/audit'
 
@@ -14,7 +16,7 @@ type Props = {
   comment: CounselComment
   reply: CounselReply
   onClose: () => void
-  onSave: (next: CounselReply, ticket: string) => void
+  onSave: (next: CounselReply, audit: Audit) => Promise<void>
 }
 
 /** 자문 댓글 수정. 내용과 삭제 유무만 바꿀 수 있다 */
@@ -27,7 +29,7 @@ export function ReplyEditModal({ counselId, comment, reply, onClose, onSave }: P
 
   const deletedText = (v: boolean) => t.deletedOptions[String(v) as 'true' | 'false']
   const changes: Change[] = []
-  if (text !== reply.text) changes.push({ field: t.fields.text, before: reply.text, after: text, reset: () => setText(reply.text) })
+  if (text !== reply.text) changes.push({ field: t.fields.text, before: htmlToPlain(reply.text), after: htmlToPlain(text), reset: () => setText(reply.text) })
   if (deleted !== reply.deleted) changes.push({ field: t.fields.deleted, before: deletedText(reply.deleted), after: deletedText(deleted), reset: () => setDeleted(reply.deleted) })
 
   const resetAll = () => {
@@ -42,14 +44,14 @@ export function ReplyEditModal({ counselId, comment, reply, onClose, onSave }: P
       saveLabel="실행"
       changes={changes}
       onResetAll={resetAll}
-      canSubmit={text.trim() !== ''}
+      canSubmit={htmlToPlain(text).trim() !== ''}
       audit={makeAudit(t.action, openedAt)}
       ticket={ticket}
       onTicketChange={setTicket}
       reason={reason}
       onReasonChange={setReason}
       onClose={onClose}
-      onSave={() => onSave({ ...reply, text, deleted }, ticket.trim())}
+      onSave={(_at, requester, readonly) => onSave({ ...reply, text, deleted }, { ticket: ticket.trim(), requester, reason: reason.trim(), readonly })}
     >
       <FieldGroup title={t.groups.info}>
         <Field label={t.fields.author} readOnlyHint>
@@ -59,13 +61,13 @@ export function ReplyEditModal({ counselId, comment, reply, onClose, onSave }: P
           {(id) => <TextInput id={id} readOnly value={reply.at} />}
         </Field>
         <Field label={t.fields.target} readOnlyHint className="col-span-2">
-          {(id) => <TextInput id={id} readOnly value={`${comment.type} · ${comment.author} · ${comment.text.slice(0, 40)}${comment.text.length > 40 ? '…' : ''}`} />}
+          {(id) => <TextInput id={id} readOnly value={`${comment.type} · ${comment.author} · ${htmlToPlain(comment.text).slice(0, 40)}${comment.text.length > 40 ? '…' : ''}`} />}
         </Field>
       </FieldGroup>
 
       <FieldGroup title={t.groups.reply} columns={1}>
         <Field label={t.fields.text} required>
-          {(id) => <Textarea id={id} rows={4} value={text} onChange={(e) => setText(e.target.value)} />}
+          {(id) => <RichTextEditor id={id} value={text} onChange={setText} />}
         </Field>
       </FieldGroup>
 

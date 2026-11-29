@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { counselApi } from '../lib/counselApi'
-import type { CounselDetailApi, CounselEmailApi, CounselHistoryApi, CounselMemberApi, CounselProcessApi } from '../lib/counselApi'
+import type { CounselAttachmentApi, CounselBasicExtraApi, CounselCommentApi, CounselOpinionApi, CounselDetailApi, CounselEmailApi, CounselHistoryApi, CounselMemberApi, CounselProcessApi } from '../lib/counselApi'
 
-export type CounselBundle = { detail: CounselDetailApi; members: CounselMemberApi[]; process: CounselProcessApi; history: CounselHistoryApi[]; emails: CounselEmailApi[] }
+export type CounselBundle = { detail: CounselDetailApi; members: CounselMemberApi[]; process: CounselProcessApi; history: CounselHistoryApi[]; emails: CounselEmailApi[]; comments: CounselCommentApi[]; extra: CounselBasicExtraApi; attachments: CounselAttachmentApi[]; opinions: CounselOpinionApi }
 
 type State = { key: string; data: CounselBundle | null; error: string | null }
 
@@ -20,8 +20,12 @@ export function useCounselBundle(schema: string, id: string) {
       counselApi.process(schema, id, signal),
       counselApi.history(schema, id, signal),
       counselApi.emails(schema, id, signal),
+      counselApi.comments(schema, id, signal),
+      counselApi.extra(schema, id, signal),
+      counselApi.attachments(schema, id, signal),
+      counselApi.opinions(schema, id, signal),
     ])
-      .then(([detail, members, process, history, emails]) => setState({ key, data: { detail, members: members.items, process, history: history.items, emails: emails.items }, error: null }))
+      .then(([detail, members, process, history, emails, comments, extra, attachments, opinions]) => setState({ key, data: { detail, members: members.items, process, history: history.items, emails: emails.items, comments: comments.items, extra, attachments: attachments.items, opinions }, error: null }))
       .catch((e: unknown) => {
         if (e instanceof DOMException && e.name === 'AbortError') return
         setState({ key, data: null, error: e instanceof Error ? e.message : '' })

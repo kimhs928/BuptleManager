@@ -1,19 +1,19 @@
 import type { ReactNode } from 'react'
 import { EditIcon } from '../../components/icons'
-import { ViewModal } from '../../components/ui'
+import { RichText, ViewModal } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import type { CommentType, CounselComment, CounselReply } from '../../mocks/counsel'
 import { texts } from '../../texts'
 import { DeletedBadge } from '../contract/shared'
 
 const typeTone: Record<string, string> = {
-  질문: 'border border-transparent bg-[#fec601] text-[#3a2e00]',
-  답변: 'border border-transparent bg-[#2fa24f] text-white',
+  REQUESTED: 'border border-transparent bg-[#fec601] text-[#3a2e00]',
+  ANSWERED: 'border border-transparent bg-[#2fa24f] text-white',
 }
 
 /** 코멘트 종류 칩 (질문 · 답변) */
-export function TypeChip({ type }: { type: CommentType }) {
-  return <span className={cn('inline-flex h-6 w-[76px] items-center justify-center rounded-md text-[12px] font-semibold', typeTone[type] ?? 'border border-transparent bg-[#f2f2f5] text-ink-3')}>{type}</span>
+export function TypeChip({ type, code }: { type: CommentType; code: string }) {
+  return <span className={cn('inline-flex h-6 w-[76px] items-center justify-center rounded-md text-[12px] font-semibold', typeTone[code] ?? 'border border-transparent bg-[#f2f2f5] text-ink-3')}>{type}</span>
 }
 
 /** 질문 · 답변에 달린 댓글 목록 */
@@ -39,7 +39,9 @@ export function ReplyList({ replies, className, onEdit }: { replies: CounselRepl
               </button>
             )}
           </span>
-          <span className={cn('whitespace-pre-wrap text-[13px] leading-[1.5]', r.deleted && 'text-ink-4')}>{r.text}</span>
+          <span className={cn('text-[13px] leading-[1.5]', r.deleted && 'text-ink-4')}>
+            <RichText text={r.text} />
+          </span>
         </li>
       ))}
     </ul>
@@ -61,7 +63,7 @@ export function CommentDetailModal({ comment, onClose, actions, onEditReply }: {
   return (
     <ViewModal title={v.title} onClose={onClose} actions={actions}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
-        <TypeChip type={comment.type} />
+        <TypeChip type={comment.type} code={comment.typeCode} />
         <span className="font-medium text-ink">{comment.author}</span>
         <span aria-hidden="true">·</span>
         <span className="tabular-nums">{v.written(comment.at)}</span>

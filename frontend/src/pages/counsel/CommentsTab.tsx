@@ -4,6 +4,7 @@ import { Button, SegmentedControl } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import { useEnumLabels } from '../../hooks/useEnumLabels'
 import type { CommentType, CounselComment, CounselReply } from '../../mocks/counsel'
+import type { Audit } from '../../lib/apiWrite'
 import { texts } from '../../texts'
 import { deletedRow, tableTd } from '../contract/format'
 import { DeletedBadge } from '../contract/shared'
@@ -21,9 +22,9 @@ const tableTh = 'whitespace-nowrap px-3 py-2.5 text-left text-xs font-semibold t
 type Props = {
   counselId: string
   comments: CounselComment[]
-  onEdit: (next: CounselComment, ticket: string) => void
+  onEdit: (next: CounselComment, audit: Audit) => Promise<void>
   /** 댓글 수정. 댓글이 달린 코멘트 ID와 수정된 댓글을 넘긴다 */
-  onEditReply: (commentId: string, next: CounselReply, ticket: string) => void
+  onEditReply: (commentId: string, next: CounselReply, audit: Audit) => Promise<void>
 }
 
 /** 코멘트 탭 */
@@ -107,14 +108,15 @@ export function CommentsTab({ counselId, comments, onEdit, onEditReply }: Props)
                   className={cn('border-t border-line-soft', c.deleted ? deletedRow : 'bg-surface hover:bg-hover', c.id === targetId && 'bg-[#fff8db] shadow-[inset_3px_0_0_#e5a800]')}
                 >
                   <td className={cn(tableTd, 'whitespace-nowrap pl-5')}>
-                    <TypeChip type={c.type} />
+                    <TypeChip type={c.type} code={c.typeCode} />
                   </td>
                   <td className={cn(tableTd, 'whitespace-nowrap', c.deleted ? 'text-ink-5' : 'text-ink-2')}>{c.author}</td>
                   <td className={tableTd}>
                     <span className="flex flex-col items-start gap-1">
                       <span className="flex items-start gap-2">
                         {c.deleted && <DeletedBadge label={t.deleted} />}
-                        <span className={cn('line-clamp-2 leading-[1.5]', c.deleted && 'text-ink-4')}>{c.text}</span>
+                        <span className={cn('line-clamp-2 leading-[1.5]', c.deleted && 'text-ink-4', c.struck && 'text-ink-4 line-through')}>{c.text}</span>
+                      {c.struck && <span className="w-fit rounded-full bg-[#f2f2f5] px-[7px] py-px text-[10.5px] font-semibold text-ink-3">{texts.counsel.extra.struck}</span>}
                       </span>
                       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         {c.text.length > LONG && (
@@ -195,8 +197,8 @@ export function CommentsTab({ counselId, comments, onEdit, onEditReply }: Props)
           comment={editingReply.comment}
           reply={editingReply.reply}
           onClose={() => setEditingReply(null)}
-          onSave={(next, ticket) => {
-            onEditReply(editingReply.comment.id, next, ticket)
+          onSave={async (next, audit) => {
+            await onEditReply(editingReply.comment.id, next, audit)
             setEditingReply(null)
           }}
         />
@@ -206,8 +208,8 @@ export function CommentsTab({ counselId, comments, onEdit, onEditReply }: Props)
           counselId={counselId}
           comment={editing}
           onClose={() => setEditing(null)}
-          onSave={(next, ticket) => {
-            onEdit(next, ticket)
+          onSave={async (next, audit) => {
+            await onEdit(next, audit)
             setEditing(null)
           }}
         />

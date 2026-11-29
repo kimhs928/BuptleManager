@@ -1,5 +1,15 @@
 package app.buptle.buptlebiz.counsel
 
+import tools.jackson.databind.ObjectMapper
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PostMapping
+import jakarta.validation.Valid
+import app.buptle.operation.log.OperationSubCategory
+import app.buptle.operation.log.OperationRecord
+import app.buptle.operation.log.OperationLogRecorder
+import app.buptle.core.api.ChangeResponse
+import app.buptle.core.api.AuditRequest
 import app.buptle.company.domain.CompanyRepository
 import app.buptle.company.domain.ServicePlatform
 import app.buptle.core.api.ListResponse
@@ -21,7 +31,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
-/** Biz 고객사의 자문 조회. Biz DB 를 읽기만 한다. 수정은 아직 연결하지 않았다. */
+/** Biz 고객사의 자문 조회와 수정. 수정한 내용은 작업 이력에 남긴다. */
 @Tag(name = "특정 고객사 > 자문 정보")
 @RestController
 @RequestMapping("/api/biz/companies/{schemaName}/counsels")
@@ -30,7 +40,173 @@ class CounselController(
 	private val reader: BizCounselReader,
 	private val process: BizCounselProcessReader,
 	private val history: OperationHistoryRepository,
+	private val writer: BizCounselWriter,
+	private val extra: BizCounselExtraReader,
+	private val recorder: OperationLogRecorder,
+	private val json: ObjectMapper,
 ) {
+
+	@Operation(summary = "자문 부가 정보", description = "계열사, 언어, 완료 예정 · 완료 일시, 연관 사건, 태그, 비용.")
+	@GetMapping("/{id}/extra")
+	fun extra(@PathVariable schemaName: String, @PathVariable id: String): CounselBasicExtraResponse {
+		requireBizCompany(schemaName)
+		return extra.basic(schemaName, id) ?: notFoundCounsel()
+	}
+
+	@Operation(summary = "자문 첨부파일", description = "삭제 포함, 최신순.")
+	@GetMapping("/{id}/attachments")
+	fun attachments(@PathVariable schemaName: String, @PathVariable id: String): ListResponse<CounselAttachmentResponse> {
+		requireBizCompany(schemaName)
+		val items = extra.attachments(schemaName, id) ?: notFoundCounsel()
+		return ListResponse(items, items.size.toLong())
+	}
+
+	@Operation(summary = "자문 회람 · 외부변호사 의견")
+	@GetMapping("/{id}/opinions")
+	fun opinions(@PathVariable schemaName: String, @PathVariable id: String): CounselOpinionResponse {
+		requireBizCompany(schemaName)
+		return extra.opinions(schemaName, id) ?: notFoundCounsel()
+	}
+
+	@Operation(summary = "자문 질문 · 답변", description = "질문 · 답변과 댓글. 삭제 포함, 만든 순서.")
+	@GetMapping("/{id}/comments")
+	fun comments(@PathVariable schemaName: String, @PathVariable id: String): ListResponse<CounselCommentResponse> {
+		requireBizCompany(schemaName)
+		val items = process.comments(schemaName, id) ?: notFoundCounsel()
+		return ListResponse(items, items.size.toLong())
+	}
+
+	@Operation(summary = "자문 기본 정보 수정")
+	@PatchMapping("/{id}")
+	fun update(@PathVariable schemaName: String, @PathVariable id: String, @Valid @RequestBody request: CounselUpdateRequest): ChangeResponse<CounselDetailResponse> {
+		requireBizCompany(schemaName)
+		fun find() = reader.detail(schemaName, id) ?: notFoundCounsel()
+		val before = find()
+		val changed = writer.update(schemaName, id, request) ?: notFoundCounsel()
+		val after = find()
+		val logs = record(schemaName, OperationSubCategory.COUNSEL_BASIC, OperationType.UPDATE, id, after.name, changed, toMap(before) - "updatedAt", toMap(after) - "updatedAt", request.audit)
+		return ChangeResponse(after, changed, logs)
+	}
+
+	@Operation(summary = "자문 담당자 교체", description = "한 역할을 다른 사내 유저에게 넘긴다. 기존 사람은 그 역할에서 빠진다.")
+	@PostMapping("/{id}/members/replace")
+	fun replaceMember(
+		@PathVariable schemaName: String,
+		@PathVariable id: String,
+		@Valid @RequestBody request: CounselMemberReplaceRequest,
+	): ChangeResponse<List<CounselMemberResponse>> {
+		val company = requireBizCompany(schemaName)
+		val counsel = reader.detail(schemaName, id) ?: notFoundCounsel()
+		val old = reader.members(schemaName, id, company.name)?.firstOrNull { it.id == request.memberId } ?: throw BusinessException(CommonErrorCode.NOT_FOUND, "참여 유저를 찾을 수 없습니다.")
+		val newId = writer.replaceMember(schemaName, id, request) ?: notFoundCounsel()
+		val after = reader.members(schemaName, id, company.name) ?: notFoundCounsel()
+		val new = after.firstOrNull { it.id == newId } ?: notFoundCounsel()
+		val logs = record(
+			schemaName, OperationSubCategory.COUNSEL_MEMBER, OperationType.UPDATE, id, counsel.name, 1,
+			mapOf(request.role to "${old.name} (${old.email})"), mapOf(request.role to "${new.name} (${new.email})"), request.audit,
+		)
+		return ChangeResponse(after, 1, logs)
+	}
+
+	@Operation(summary = "자문 참여 유저 수정", description = "부서 · 전화번호는 유저 정보라 다른 화면에도 반영된다.")
+	@PatchMapping("/{id}/members/{memberId}")
+	fun updateMember(
+		@PathVariable schemaName: String,
+		@PathVariable id: String,
+		@PathVariable memberId: String,
+		@Valid @RequestBody request: CounselMemberUpdateRequest,
+	): ChangeResponse<CounselMemberResponse> {
+		val company = requireBizCompany(schemaName)
+		val counsel = reader.detail(schemaName, id) ?: notFoundCounsel()
+		fun find() = reader.members(schemaName, id, company.name)?.firstOrNull { it.id == memberId } ?: throw BusinessException(CommonErrorCode.NOT_FOUND, "참여 유저를 찾을 수 없습니다.")
+		val before = find()
+		val changed = writer.updateMember(schemaName, id, memberId, request) ?: notFoundCounsel()
+		val after = find()
+		val readonly = request.audit.readonly.orEmpty() + ("대상 유저" to "${after.name} (${after.email})")
+		val logs = record(schemaName, OperationSubCategory.COUNSEL_MEMBER, OperationType.UPDATE, id, counsel.name, changed, toMap(before) - "updatedAt", toMap(after) - "updatedAt", request.audit.copy(readonly = readonly))
+		return ChangeResponse(after, changed, logs)
+	}
+
+	@Operation(summary = "자문 히스토리 수정", description = "수정 가능: 액션 유저, 일자, 삭제 유무, 코멘트.")
+	@PatchMapping("/{id}/history/{historyId}")
+	fun updateHistory(
+		@PathVariable schemaName: String,
+		@PathVariable id: String,
+		@PathVariable historyId: String,
+		@Valid @RequestBody request: CounselHistoryUpdateRequest,
+	): ChangeResponse<CounselHistoryResponse> {
+		requireBizCompany(schemaName)
+		val counsel = reader.detail(schemaName, id) ?: notFoundCounsel()
+		fun find() = process.history(schemaName, id)?.firstOrNull { it.id == historyId } ?: throw BusinessException(CommonErrorCode.NOT_FOUND, "히스토리를 찾을 수 없습니다.")
+		val before = find()
+		val changed = writer.updateHistory(schemaName, id, historyId, request) ?: notFoundCounsel()
+		val after = find()
+		val logs = record(schemaName, OperationSubCategory.COUNSEL_PROCESS_HISTORY_EMAIL, OperationType.UPDATE, id, counsel.name, changed, toMap(before) - "body", toMap(after) - "body", request.audit)
+		return ChangeResponse(after, changed, logs)
+	}
+
+	@Operation(summary = "자문 질문 · 답변 수정", description = "삭제 유무만 바꾼다. 본문은 암호화해 저장돼 수정하지 않는다.")
+	@PatchMapping("/{id}/comments/{commentId}")
+	fun updateComment(
+		@PathVariable schemaName: String,
+		@PathVariable id: String,
+		@PathVariable commentId: String,
+		@Valid @RequestBody request: CounselContentUpdateRequest,
+	): ChangeResponse<CounselCommentResponse> {
+		requireBizCompany(schemaName)
+		val counsel = reader.detail(schemaName, id) ?: notFoundCounsel()
+		val contentId = commentId.removePrefix("c").toLongOrNull() ?: notFoundCounsel()
+		val before = findComment(schemaName, id, commentId)
+		val changed = writer.updateContent(schemaName, id, contentId, request) ?: notFoundCounsel()
+		val after = findComment(schemaName, id, commentId)
+		val logs = record(schemaName, OperationSubCategory.COUNSEL_COMMENT, OperationType.UPDATE, id, counsel.name, changed, mapOf("deleted" to before.deleted), mapOf("deleted" to after.deleted), request.audit)
+		return ChangeResponse(after, changed, logs)
+	}
+
+	@Operation(summary = "자문 댓글 수정", description = "내용과 삭제 유무.")
+	@PatchMapping("/{id}/comments/{commentId}/replies/{replyId}")
+	fun updateReply(
+		@PathVariable schemaName: String,
+		@PathVariable id: String,
+		@PathVariable commentId: String,
+		@PathVariable replyId: String,
+		@Valid @RequestBody request: CounselReplyUpdateRequest,
+	): ChangeResponse<CounselReplyResponse> {
+		requireBizCompany(schemaName)
+		val counsel = reader.detail(schemaName, id) ?: notFoundCounsel()
+		val contentId = commentId.removePrefix("c").toLongOrNull() ?: notFoundCounsel()
+		val rowId = replyId.removePrefix("r").toLongOrNull() ?: notFoundCounsel()
+		fun find() = findComment(schemaName, id, commentId).replies.firstOrNull { it.id == replyId } ?: throw BusinessException(CommonErrorCode.NOT_FOUND, "댓글을 찾을 수 없습니다.")
+		val before = find()
+		val changed = writer.updateReply(schemaName, id, contentId, rowId, request) ?: notFoundCounsel()
+		val after = find()
+		val logs = record(schemaName, OperationSubCategory.COUNSEL_COMMENT, OperationType.UPDATE, id, counsel.name, changed, toMap(before), toMap(after), request.audit)
+		return ChangeResponse(after, changed, logs)
+	}
+
+	private fun findComment(schemaName: String, id: String, commentId: String) =
+		process.comments(schemaName, id)?.firstOrNull { it.id == commentId } ?: throw BusinessException(CommonErrorCode.NOT_FOUND, "질문 · 답변을 찾을 수 없습니다.")
+
+	@Suppress("UNCHECKED_CAST")
+	private fun toMap(o: Any): Map<String, Any?> = json.convertValue(o, Map::class.java) as Map<String, Any?>
+
+	/** 바뀐 항목만 전/후 값으로 작업 이력에 남긴다. 바뀐 것이 없으면 남기지 않는다 */
+	private fun record(
+		schemaName: String, sub: OperationSubCategory, type: OperationType, counselId: String, name: String, changed: Int,
+		before: Map<String, Any?>?, after: Map<String, Any?>, audit: AuditRequest,
+	): List<Long> {
+		if (changed == 0) return emptyList()
+		val keys = after.keys.filter { before == null || before[it] != after[it] }
+		return listOf(
+			recorder.record(
+				OperationRecord(
+					ServicePlatform.BUPTLE_BIZ, schemaName, OperationCategory.COUNSEL, sub, type, counselId, name,
+					before?.let { b -> keys.associateWith { b[it] } }, keys.associateWith { after[it] },
+					audit.ticket.trim(), audit.requester.trim(), audit.reason.trim(), audit.readonly,
+				),
+			),
+		)
+	}
 
 	private fun requireBizCompany(schemaName: String) =
 		companies.findBySchemaName(schemaName)?.takeIf { it.platform == ServicePlatform.BUPTLE_BIZ }

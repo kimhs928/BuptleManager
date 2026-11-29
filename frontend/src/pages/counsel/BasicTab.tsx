@@ -8,6 +8,7 @@ import type { CounselDetail } from '../../mocks/counsel'
 import { useHistory } from '../../hooks/useHistory'
 import { currentCompany } from '../../lib/selectedCompany'
 import { historyHref } from '../history/historyModel'
+import type { Audit } from '../../lib/apiWrite'
 import { texts } from '../../texts'
 import { SectionHead } from '../contract/shared'
 import { BasicEditModal } from './BasicEditModal'
@@ -32,7 +33,7 @@ function Row({ label, children, wide }: { label: string; children: ReactNode; wi
 
 type Props = {
   counsel: CounselDetail
-  onSave: (next: CounselDetail, changeCount: number, ticket: string) => void
+  onSave: (next: CounselDetail, changeCount: number, audit: Audit) => Promise<void>
 }
 
 /** 기본 정보 탭 */
@@ -160,8 +161,8 @@ export function BasicTab({ counsel, onSave }: Props) {
         <BasicEditModal
           counsel={counsel}
           onClose={() => setEditing(false)}
-          onSave={(next, count, ticket) => {
-            onSave(next, count, ticket)
+          onSave={async (next, count, audit) => {
+            await onSave(next, count, audit)
             setEditing(false)
           }}
         />

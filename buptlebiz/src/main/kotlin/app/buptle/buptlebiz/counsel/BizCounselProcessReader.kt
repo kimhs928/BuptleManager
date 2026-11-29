@@ -75,7 +75,7 @@ class BizCounselProcessReader(
 			val id = reader.counselId(jdbc, viewCode) ?: return@forTenant null
 			val rows = jdbc.query(
 				"""
-				select h.id, h.action_type, h.action_text, h.create_time, h.isdeleted, h.comment, h.extra_info::text as extra_info,
+				select h.id, h.action_type, h.action_text, h.create_time, h.isdeleted, h.comment, h.file, h.extra_info::text as extra_info,
 				       coalesce(nullif(h.name, ''), u.first_name, '') as user_name
 				from counsel_bcounsel_history h
 				left join users_user u on u.id = h.create_user_id
@@ -102,10 +102,12 @@ class BizCounselProcessReader(
 						to = stages[target] ?: target,
 						stageMove = origin.isNotEmpty() && target.isNotEmpty() && origin != target,
 						user = rs.getString("user_name").orEmpty(),
+						attachments = files(jdbc, rs),
+						replyId = if (rs.getString("action_type") == "COMMENT") extra?.get("comment_id")?.takeUnless { it.isNull }?.asText()?.let { "r$it" }.orEmpty() else "",
 					),
 				)
 			}
-			val bodies = bodies(jdbc, id, rows)
+			val bodies = contentLinks(jdbc, id, rows).values.filter { !it.deleted }.associate { it.historyId to it.text }
 			rows.map {
 				val body = bodies[it.id].orEmpty()
 				val comment = it.response.comment
@@ -118,21 +120,23 @@ class BizCounselProcessReader(
 
 	/**
 	 * 본문(counsel_bccontent)은 이력과 직접 연결된 컬럼이 없다. 본문이 만들어지는 이력(질문=자문 생성, 답변=검토자 답변 완료/수정)에서
-	 * 본문이 만들어진 시각과 가장 가까운 이력 한 줄에 붙인다. 삭제된 본문은 제외한다.
+	 * 본문이 만들어진 시각과 가장 가까운 이력 한 줄에 붙인다. 본문 ID → 연결 (삭제된 본문 포함)
 	 */
-	private fun bodies(jdbc: org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate, counselId: Long, rows: List<HistoryRow>): Map<Long, String> {
+	private fun contentLinks(jdbc: org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate, counselId: Long, rows: List<HistoryRow>): Map<Long, ContentLink> {
 		val contents = jdbc.query(
-			"select status, content_text, create_time from counsel_bccontent where counsel_id = :id and isdeleted = false and coalesce(content_text, '') <> '' order by id",
+			"select id, status, content_text, create_time, isdeleted from counsel_bccontent where counsel_id = :id and coalesce(content_text, '') <> '' order by isdeleted desc, id",
 			mapOf("id" to counselId),
-		) { rs, _ -> Content(rs.getString("status").orEmpty(), rs.getString("content_text").orEmpty(), rs.getTimestamp("create_time")?.toInstant() ?: Instant.EPOCH) }
-		val out = mutableMapOf<Long, String>()
-		for (c in contents) {
-			val types = CONTENT_ACTIONS[c.status] ?: continue
-			val target = rows.filter { it.actionType in types }.minByOrNull { kotlin.math.abs(java.time.Duration.between(it.at, c.at).toMillis()) } ?: continue
-			out[target.id] = cleanText(c.text)
+		) { rs, _ -> Content(rs.getLong("id"), rs.getString("status").orEmpty(), rs.getString("content_text").orEmpty(), rs.getTimestamp("create_time")?.toInstant() ?: Instant.EPOCH, rs.getBoolean("isdeleted")) }
+		val out = mutableMapOf<Long, ContentLink>()
+		for (content in contents) {
+			val types = CONTENT_ACTIONS[content.status] ?: continue
+			val target = rows.filter { it.actionType in types }.minByOrNull { kotlin.math.abs(java.time.Duration.between(it.at, content.at).toMillis()) } ?: continue
+			out[content.id] = ContentLink(target.id, cleanText(content.text), content.deleted)
 		}
 		return out
 	}
+
+	private data class ContentLink(val historyId: Long, val text: String, val deleted: Boolean)
 
 	/** content_text 에는 &nbsp; 같은 HTML 글자와 줄바꿈 문자(CR)가 섞여 있어 읽기 좋게 정리한다 */
 	private fun cleanText(raw: String): String =
@@ -144,7 +148,7 @@ class BizCounselProcessReader(
 
 	private data class HistoryRow(val id: Long, val actionType: String, val at: Instant, val response: CounselHistoryResponse)
 
-	private data class Content(val status: String, val text: String, val at: Instant)
+	private data class Content(val id: Long, val status: String, val text: String, val at: Instant, val deleted: Boolean)
 
 	/** 이메일 탭 = 스마트 이메일 수신 이력(action_type 'BCCRECEIVE'). 본문은 main_smart_email_content 에서 읽는다 */
 	fun emails(schema: String, viewCode: String): List<CounselEmailResponse>? = db().forTenant(schema) { jdbc ->
@@ -175,6 +179,76 @@ class BizCounselProcessReader(
 				link = "",
 				body = htmlToText(rs.getString("body").orEmpty()),
 			)
+		}
+	}
+
+	/** 이력의 file 컬럼에 적힌 첨부파일. 파일 행이 지워졌어도 ID 는 남긴다 */
+	private fun files(jdbc: org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate, rs: ResultSet): List<CounselHistoryFile> {
+		val ids = (rs.getArray("file")?.array as? Array<*>)?.mapNotNull { (it as? Number)?.toLong() }.orEmpty()
+		if (ids.isEmpty()) return emptyList()
+		val names = jdbc.query("select id, name from counsel_bcattachment where id in (:ids)", mapOf("ids" to ids)) { r, _ -> r.getLong(1) to r.getString(2).orEmpty() }.toMap()
+		return ids.map { CounselHistoryFile(it, names[it].orEmpty()) }
+	}
+
+	/** 질문 · 답변(counsel_bccontent)과 거기 달린 댓글(counsel_bccomment). 삭제 포함. 자문이 없으면 null */
+	fun comments(schema: String, viewCode: String): List<CounselCommentResponse>? {
+		val types = reader.labels("BIZ_COUNSEL_CONTENT_STATUS")
+		// 본문이 붙는 이력 줄을 히스토리와 같은 방법으로 찾는다
+		val events = db().forTenant(schema) { jdbc ->
+			val id = reader.counselId(jdbc, viewCode) ?: return@forTenant null
+			jdbc.query(
+				"select id, action_type, create_time from counsel_bcounsel_history where counsel_id = :id order by create_time, id",
+				mapOf("id" to id),
+			) { rs, _ -> rs.getLong("id") to (rs.getString("action_type").orEmpty() to (rs.getTimestamp("create_time")?.toInstant() ?: Instant.EPOCH)) }
+		} ?: return null
+		val rows = events.map { (hid, e) -> HistoryRow(hid, e.first, e.second, CounselHistoryResponse("h$hid", "", e.second, false, "", "", "", "", false, "")) }
+		return db().forTenant(schema) { jdbc ->
+			val id = reader.counselId(jdbc, viewCode) ?: return@forTenant null
+			val links = contentLinks(jdbc, id, rows)
+			val replies = jdbc.query(
+				"""
+				select c.id, c.content_id, c.comment, c.create_time, c.isdeleted, u.first_name
+				from counsel_bccomment c left join users_user u on u.id = c.user_id
+				where c.counsel_id = :id and c.content_id is not null
+				order by c.create_time, c.id
+				""".trimIndent(),
+				mapOf("id" to id),
+			) { rs, _ ->
+				rs.getLong("content_id") to CounselReplyResponse(
+					"r${rs.getLong("id")}", rs.getString("first_name").orEmpty(), rs.getString("comment").orEmpty(),
+					rs.instant("create_time") ?: Instant.EPOCH, rs.getBoolean("isdeleted"),
+				)
+			}.groupBy({ it.first }, { it.second })
+			jdbc.query(
+				"""
+				select c.id, c.status, c.content_text, c.create_time, c.update_time, c.delete_time, c.isdeleted, c.is_active, u.first_name
+				from counsel_bccontent c
+				left join main_userprofile p on p.id = c.userprofile_id
+				left join users_user u on u.id = p.user_id
+				where c.counsel_id = :id
+				order by c.create_time, c.id
+				""".trimIndent(),
+				mapOf("id" to id),
+			) { rs, _ ->
+				val contentId = rs.getLong("id")
+				val status = rs.getString("status").orEmpty()
+				val text = cleanText(rs.getString("content_text").orEmpty())
+				val deleted = rs.getBoolean("isdeleted")
+				CounselCommentResponse(
+					id = "c$contentId",
+					text = text,
+					type = types[status] ?: status,
+					typeCode = status,
+					author = rs.getString("first_name").orEmpty(),
+					at = rs.instant("create_time") ?: Instant.EPOCH,
+					updatedAt = rs.instant("update_time") ?: Instant.EPOCH,
+					deleted = deleted,
+					deletedAt = if (deleted) rs.instant("delete_time") else null,
+					historyId = links[contentId]?.let { "h${it.historyId}" }.orEmpty(),
+					replies = replies[contentId].orEmpty(),
+					struck = !rs.getBoolean("is_active"),
+				)
+			}
 		}
 	}
 

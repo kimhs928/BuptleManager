@@ -22,6 +22,9 @@ class BizEnums(private val enums: EnumCatalogRepository) {
 		return values(selectable).map { (code, label) -> code to (names[code] ?: label) }
 	}
 
+	/** 새로 고를 수 있는(사용 중인) 값 */
+	fun activeCodes(set: String): Set<String> = enums.findDetail(set)?.values?.filter { it.active }?.map { it.code }?.toSet().orEmpty()
+
 	/** 이름 → 값 */
 	fun codes(set: String): Map<String, String> = values(set).associate { (code, label) -> label to code }
 }

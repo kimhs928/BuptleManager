@@ -6,6 +6,7 @@ import { formatDateTime } from '../../lib/date'
 import { useEnumLabels } from '../../hooks/useEnumLabels'
 import type { EnumOption } from '../../hooks/useEnumLabels'
 import type { CounselDetail } from '../../mocks/counsel'
+import type { Audit } from '../../lib/apiWrite'
 import { texts } from '../../texts'
 import { makeAudit } from '../contract/audit'
 
@@ -20,7 +21,7 @@ const tb = texts.counsel.basic
 type Props = {
   counsel: CounselDetail
   onClose: () => void
-  onSave: (next: CounselDetail, changeCount: number, ticket: string) => void
+  onSave: (next: CounselDetail, changeCount: number, audit: Audit) => Promise<void>
 }
 
 /** 자문 기본 정보 수정 */
@@ -65,16 +66,8 @@ export function BasicEditModal({ counsel, onClose, onSave }: Props) {
   if (form.updatedAt !== counsel.updatedAt) changes.push({ field: t.fields.updatedAt, before: counsel.updatedAt, after: form.updatedAt, reset: reset('updatedAt') })
   if (form.deleted !== counsel.deleted) changes.push({ field: t.fields.deleted, before: deletedText(counsel.deleted), after: deletedText(form.deleted), reset: reset('deleted') })
 
-  const save = () => {
-    // 수정일을 직접 바꾸지 않았다면 저장 시각으로 갱신하고, 삭제 상태가 바뀌면 삭제일도 맞춘다
-    const now = formatDateTime()
-    const next: CounselDetail = {
-      ...form,
-      updatedAt: form.updatedAt !== counsel.updatedAt ? form.updatedAt : now,
-      deletedAt: form.deleted === counsel.deleted ? form.deletedAt : form.deleted ? now : '',
-    }
-    onSave(next, changes.length, ticket.trim())
-  }
+  // 수정일을 직접 바꾸지 않으면 서버가 저장 시각으로 갱신한다
+  const save = (_at: string, requester: string, readonly: Record<string, string>) => onSave(form, changes.length, { ticket: ticket.trim(), requester, reason: reason.trim(), readonly })
 
   return (
     <EditModal

@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { EditModal, Field, FieldGroup, Select, Textarea, TextInput } from '../../components/ui'
+import { EditModal, Field, FieldGroup, Select, TextInput, RichTextEditor } from '../../components/ui'
 import type { Change } from '../../components/ui'
 import { formatDateTime } from '../../lib/date'
 import type { CounselHistoryRow } from '../../mocks/counsel'
+import type { Audit } from '../../lib/apiWrite'
+import { htmlToPlain } from '../../lib/safeHtml'
 import { texts } from '../../texts'
 import { makeAudit } from '../contract/audit'
 
@@ -13,7 +15,7 @@ type Props = {
   /** 선택할 수 있는 액션 유저 (자문 참여 유저) */
   users: string[]
   onClose: () => void
-  onSave: (next: CounselHistoryRow, changedFields: string[], ticket: string) => void
+  onSave: (next: CounselHistoryRow, changedFields: string[], audit: Audit) => Promise<void>
 }
 
 /** 자문 히스토리 액션 수정 */
@@ -42,7 +44,7 @@ export function HistoryEditModal({ row, users, onClose, onSave }: Props) {
   if (user !== row.user) changes.push({ field: f.user, before: row.user, after: user, reset: resetUser })
   if (at && at.replace('T', ' ') !== row.at) changes.push({ field: f.at, before: row.at, after: at.replace('T', ' '), reset: resetAt })
   if ((deleted === 'Y') !== row.deleted) changes.push({ field: f.deleted, before: row.deleted ? 'Y' : 'N', after: deleted, reset: resetDeleted })
-  if (comment !== row.comment) changes.push({ field: f.comment, before: row.comment, after: comment || t.emptyComment, reset: resetComment })
+  if (comment !== row.comment) changes.push({ field: f.comment, before: htmlToPlain(row.comment), after: htmlToPlain(comment) || t.emptyComment, reset: resetComment })
 
   const userOptions = users.includes(row.user) ? users : [row.user, ...users]
 
@@ -60,7 +62,7 @@ export function HistoryEditModal({ row, users, onClose, onSave }: Props) {
       reason={reason}
       onReasonChange={setReason}
       onClose={onClose}
-      onSave={() => onSave({ ...row, user, at: at.replace('T', ' '), deleted: deleted === 'Y', comment }, changes.map((c) => c.field), ticket.trim())}
+      onSave={(_at, requester, readonly) => onSave({ ...row, user, at: at.replace('T', ' '), deleted: deleted === 'Y', comment }, changes.map((c) => c.field), { ticket: ticket.trim(), requester, reason: reason.trim(), readonly })}
     >
       <FieldGroup title={t.groups.info}>
         <Field label={f.type} readOnlyHint>
@@ -93,7 +95,7 @@ export function HistoryEditModal({ row, users, onClose, onSave }: Props) {
           )}
         </Field>
         <Field label={f.comment} className="col-span-2">
-          {(id) => <Textarea id={id} rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />}
+          {(id) => <RichTextEditor id={id} value={comment} onChange={setComment} />}
         </Field>
       </FieldGroup>
     </EditModal>
