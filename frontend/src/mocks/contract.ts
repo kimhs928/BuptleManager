@@ -51,6 +51,9 @@ export type ContractDetail = {
   signType: string
   grade: string
   autoRenew: boolean
+  /** 계열사 (main_bsubsidiary). 없으면 null / 빈 문자열 */
+  subsidiaryId?: number | null
+  subsidiaryName?: string
 }
 
 export const MOCK_CONTRACT_DETAIL: ContractDetail = {
@@ -113,6 +116,10 @@ export type ContractMember = {
   joinedAt: string
   updatedAt: string
   deletedAt: string
+  /** 계열사 (main_userprofile). 계약에서는 수정할 수 없다 */
+  subsidiaryId?: number | null
+  subsidiaryName?: string
+  subsidiaryCode?: string
 }
 
 export const MOCK_MEMBERS: ContractMember[] = [

@@ -24,7 +24,7 @@ class BizUserReader(
 				"""
 				select u.id as pk, u.first_name, u.email, u.last_login, u.is_active, u.date_joined,
 				       p.create_time, p.update_time, p.tel_num, p.department, p.role_name, p.description, p.employee_no,
-				       p.migrated, p.isdeleted,
+				       p.migrated, p.isdeleted, p.subsidiary_id, sub.name as subsidiary_name,
 				       coalesce(p."isAdmin", false) as is_admin, coalesce(p."isLawyer", false) as is_lawyer, coalesce(p."isViewer", false) as is_viewer,
 				       (select count(distinct ct.contract_id) from contract_bcontractor ct join contract_bcontract c on c.id = ct.contract_id
 				         where ct.user_id = u.id and ct.isdeleted = false and c.isdeleted = false) as contracts,
@@ -32,6 +32,7 @@ class BizUserReader(
 				       (select count(*) from (${LAWSUIT_IDS.replace(":pid", "p.id")}) y) as lawsuits
 				from users_user u
 				join main_userprofile p on p.user_id = u.id
+				left join main_bsubsidiary sub on sub.id = p.subsidiary_id
 				order by u.id
 				""".trimIndent(),
 				emptyMap<String, Any>(),
@@ -60,6 +61,8 @@ class BizUserReader(
 					empNo = rs.getString("employee_no").orEmpty(),
 					migrated = rs.getBoolean("migrated"),
 					docCounts = UserDocCounts(rs.getInt("contracts"), rs.getInt("counsels"), rs.getInt("lawsuits")),
+					subsidiaryName = rs.getString("subsidiary_name").orEmpty(),
+					subsidiaryId = (rs.getObject("subsidiary_id") as? Number)?.toLong(),
 				)
 			}
 		}

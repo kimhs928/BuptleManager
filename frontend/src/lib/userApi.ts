@@ -16,6 +16,8 @@ export type UserApi = {
   desc: string
   empNo: string
   migrated: boolean
+  subsidiaryName: string
+  subsidiaryId: number | null
   docCounts: { contract: number; counsel: number; lawsuit: number }
 }
 
@@ -53,6 +55,7 @@ export type UserUpdateBody = {
   title?: string
   desc?: string
   empNo?: string
+  subsidiaryId?: number
   joinedAt?: string
   createdAt?: string
   updatedAt?: string

@@ -106,6 +106,7 @@ export const contract = {
       id: '계약 ID',
       status: '계약 진행 상태',
       name: '계약명',
+      subsidiary: '계열사',
       summary: '요약 설명',
       amount: '계약 금액',
       lang: '언어 설정',
@@ -152,12 +153,16 @@ export const contract = {
 
   basicEdit: {
     title: '계약 기본 정보 수정',
+    subsidiaryPlaceholder: '선택 안 함',
+    subsidiaryLoadFailed: '계열사 목록을 불러오지 못했습니다.',
     action: '계약 · 기본 정보 수정',
     groups: { info: '계약 정보', dates: '날짜', props: '계약 속성' },
     fields: {
       id: '계약 ID',
       status: '계약 진행 상태',
       name: '계약명',
+      subsidiaryName: '계열사',
+      subsidiaryId: '계열사 ID',
       summary: '요약 설명',
       amount: '계약 금액 (원)',
       lang: '언어 설정',
@@ -175,6 +180,7 @@ export const contract = {
     },
     labels: {
       name: '계약명',
+      subsidiaryName: '계열사',
       summary: '요약 설명',
       startDate: '계약 시작일',
       endDate: '계약 종료일',
@@ -205,7 +211,7 @@ export const contract = {
     add: '추가',
     menu: { internal: '내부 유저 추가', external: '외부 유저 추가' },
     menuInternalHint: '사내 유저 확인 필요',
-    cells: {
+    cells: { subsidiary: '계열사', subsidiaryId: 'ID', subsidiaryName: '이름', subsidiaryCode: '코드',
       roles: '계약 내 역할',
       perm: '권한',
       org: '회사 / 부서',
@@ -251,6 +257,9 @@ export const contract = {
       phone: '전화번호',
       lang: '언어',
       sysRoles: '시스템 내 역할',
+      subsidiaryId: '계열사 ID',
+      subsidiaryName: '계열사명',
+      subsidiaryCode: '계열사 코드',
       roles: '계약 내 역할',
       perm: '권한',
       signMethod: '서명 방식',
@@ -268,6 +277,7 @@ export const contract = {
     signCancel: '서명 취소',
     multi: '· 복수 선택',
     externalSysNote: '수정 불가 · 외부 유저 해당 없음',
+    subsidiaryNote: '해당 값은 수정 불가합니다. 유저 관리 페이지에서 수정해 주세요.',
   },
 
   memberAdd: {

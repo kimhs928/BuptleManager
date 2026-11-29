@@ -41,6 +41,11 @@ class BizContractWriter(
 		r.endDate?.let { s.set("valid_until", ts(it.atTime(LocalTime.of(23, 59, 59)).atZone(KST).toInstant())) }
 		r.createdAt?.let { s.set("create_time", ts(it)) }
 		r.autoRenew?.let { s.set("\"isAutoUpdateValid\"", it) }
+		r.subsidiaryId?.let {
+			val exists = jdbc.queryForObject("select count(*) from main_bsubsidiary where id = :sid and isdeleted = false", mapOf("sid" to it), Int::class.java) ?: 0
+			if (exists == 0) throw invalid("선택할 수 없는 계열사입니다.")
+			s.set("subsidiary_id", it)
+		}
 		r.deleted?.let {
 			s.set("isdeleted", it)
 			if (r.deletedAt == null) if (it) s.raw("delete_time", "now()") else s.set("delete_time", null)

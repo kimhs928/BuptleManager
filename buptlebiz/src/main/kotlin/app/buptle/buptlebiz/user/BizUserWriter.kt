@@ -47,6 +47,20 @@ class BizUserWriter(
 		r.desc?.let { profile.set("description", it) }
 		r.empNo?.let { profile.set("employee_no", it.trim().ifEmpty { null }) }
 		r.createdAt?.let { profile.set("create_time", Timestamp.from(it)) }
+		// 계열사를 바꾸면 프로필에 따로 저장된 이름 · 코드도 main_bsubsidiary 값으로 맞춘다
+		r.subsidiaryId?.let {
+			val (name, code) = jdbc.query(
+				"select name, subsidiary_code from main_bsubsidiary where id = :sid and isdeleted = false",
+				mapOf("sid" to it),
+			) { rs, _ -> rs.getString("name") to rs.getString("subsidiary_code") }.firstOrNull()
+				?: throw BusinessException(CommonErrorCode.INVALID_REQUEST, "선택할 수 없는 계열사입니다.")
+			if ((code?.length ?: 0) > PROFILE_CODE_LENGTH) {
+				throw BusinessException(CommonErrorCode.INVALID_REQUEST, "계열사 코드가 ${PROFILE_CODE_LENGTH}자를 넘어 유저에게 지정할 수 없습니다.")
+			}
+			profile.set("subsidiary_id", it)
+			profile.set("subsidiary_name", name)
+			profile.set("subsidiary_code", code)
+		}
 		r.roles?.let { labels ->
 			val byLabel = enums.findDetail(ROLE_SET)?.values.orEmpty().associate { it.label to it.code }
 			val codes = labels.map { byLabel[it] ?: throw BusinessException(CommonErrorCode.INVALID_REQUEST, "알 수 없는 역할입니다: $it") }.toSet()
@@ -85,6 +99,9 @@ class BizUserWriter(
 
 	private companion object {
 		const val ROLE_SET = "BIZ_USER_SYSTEM_ROLE"
+
+		/** main_userprofile.subsidiary_code 의 길이 */
+		const val PROFILE_CODE_LENGTH = 30
 		const val ADMIN = "ADMIN"
 		const val VIEWER = "VIEWER"
 		const val LAWYER = "LAWYER"

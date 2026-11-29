@@ -35,11 +35,13 @@ class BizMemberReader(
 				       ct.create_time, ct.update_time, ct.delete_time,
 				       u.first_name as user_name, u.email as user_email,
 				       p.department as profile_dept, p.tel_num as profile_tel,
+				       p.subsidiary_id, sub.name as subsidiary_name, sub.subsidiary_code,
 				       coalesce(p."isAdmin", false) as is_admin, coalesce(p."isLawyer", false) as is_lawyer, coalesce(p."isViewer", false) as is_viewer,
 				       (select s.method from contract_bsignature s where s.contractor_id = ct.id and s.isdeleted = false order by s.id desc limit 1) as signed_method
 				from contract_bcontractor ct
 				left join users_user u on u.id = ct.user_id
 				left join main_userprofile p on p.user_id = ct.user_id
+				left join main_bsubsidiary sub on sub.id = p.subsidiary_id
 				where ct.contract_id = :cid ${if (includeDeleted) "" else "and ct.isdeleted = false"}
 				order by ct.create_time, ct.id
 				""".trimIndent(),
@@ -73,6 +75,9 @@ class BizMemberReader(
 					joinedAt = rs.instant("create_time") ?: Instant.EPOCH,
 					updatedAt = rs.instant("update_time") ?: Instant.EPOCH,
 					deletedAt = rs.instant("delete_time"),
+					subsidiaryId = if (external) null else (rs.getObject("subsidiary_id") as? Number)?.toLong(),
+					subsidiaryName = if (external) "" else rs.getString("subsidiary_name").orEmpty(),
+					subsidiaryCode = if (external) "" else rs.getString("subsidiary_code").orEmpty(),
 				)
 			}
 		}

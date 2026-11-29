@@ -1,13 +1,21 @@
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Card, Lines, PlatformDot } from '../../components/ui'
 import { InfoIcon, LockIcon } from '../../components/icons'
 import { cn } from '../../lib/cn'
+import { formatDateTime } from '../../lib/date'
 import { platformLabel } from '../../lib/platform'
-import { MOCK_OPS, MOCK_RECENT_JOBS } from '../../mocks/companyDetail'
+import { useHistory } from '../../hooks/useHistory'
 import type { CompanyDetail } from '../../mocks/companyDetail'
 import { texts } from '../../texts'
+import { SubsidiarySection } from './SubsidiarySection'
 
 const t = texts.company.basic
+
+/** 처리 내역을 최신순으로 받아 오는 최대 건수 */
+const HISTORY_LIMIT = 500
+const RECENT_DAYS = 30
+const RECENT_JOBS = 5
 
 /** 정의 목록의 한 행 */
 function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
@@ -31,11 +39,21 @@ type Props = {
 
 /** 기본 정보 탭 (조회 전용) */
 export function BasicInfoTab({ company, liveUserCount, configCount }: Props) {
+  // 이 고객사에 대한 운영관리 작업 이력. 자동 연동('시스템')은 사람이 한 작업이 아니라 뺀다
+  const history = useHistory({ platform: company.platform, schema: company.schema, limit: HISTORY_LIMIT })
+  const jobs = history.records.filter((r) => r.user !== t.systemUser)
+  const [since] = useState(() => formatDateTime(new Date(Date.now() - RECENT_DAYS * 24 * 60 * 60 * 1000)))
+  const monthCount = jobs.filter((r) => r.at >= since).length
+  // 받아 온 것이 상한까지 모두 30일 안이면 더 있을 수 있다
+  const more = history.records.length >= HISTORY_LIMIT && monthCount === jobs.length
+  const jobsValue = history.loading || history.error ? '-' : `${monthCount}${more ? '+' : ''}${t.unit.job}`
+
   const ops = [
     { label: t.ops.configs, value: `${configCount}${t.unit.count}` },
     { label: t.ops.online, value: `${liveUserCount}${t.unit.person}` },
-    { label: t.ops.jobs, value: `${MOCK_OPS.jobs}${t.unit.job}` },
-    { label: t.ops.tickets, value: `${MOCK_OPS.tickets}${t.unit.job}` },
+    { label: t.ops.jobs, value: jobsValue },
+    // 티켓은 Zendesk 연동 전이라 값이 없다
+    { label: t.ops.tickets, value: '-', note: t.ticketsNote },
   ]
 
   return (
@@ -94,6 +112,7 @@ export function BasicInfoTab({ company, liveUserCount, configCount }: Props) {
           </dl>
         </Card>
 
+        {company.platform === 'BUPTLE_BIZ' && <SubsidiarySection company={company} />}
       </section>
 
       <div className="flex flex-col gap-6">
@@ -105,7 +124,10 @@ export function BasicInfoTab({ company, liveUserCount, configCount }: Props) {
             {ops.map((o) => (
               <div key={o.label} className="flex flex-col gap-1 bg-surface px-4 py-3.5">
                 <dt className="text-xs text-ink-4">{o.label}</dt>
-                <dd className="m-0 text-xl font-bold tabular-nums tracking-[-0.02em]">{o.value}</dd>
+                <dd className="m-0 text-xl font-bold tabular-nums tracking-[-0.02em]">
+                  {o.value}
+                  {'note' in o && <span className="ml-1.5 text-[11px] font-normal tracking-normal text-ink-4">{o.note}</span>}
+                </dd>
               </div>
             ))}
           </dl>
@@ -116,21 +138,30 @@ export function BasicInfoTab({ company, liveUserCount, configCount }: Props) {
             <h2 id="company-recent" className="m-0 text-[13px] font-semibold">
               {t.recentTitle}
             </h2>
-            <a href="#history" className="text-xs text-link hover:underline">
+            <a href="/history" className="text-xs text-link hover:underline">
               {t.recentAll}
             </a>
           </div>
           <Card className="overflow-hidden">
             <ul className="m-0 list-none divide-y divide-line-soft p-0">
-              {MOCK_RECENT_JOBS.map((j) => (
+              {jobs.slice(0, RECENT_JOBS).map((j) => (
                 <li key={j.id} className="flex items-start gap-2.5 px-4 py-3">
                   <span aria-hidden="true" className="mt-[7px] size-1.5 shrink-0 rounded-full bg-primary" />
                   <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-[13px] font-medium">{j.title}</span>
-                    <span className="text-xs text-ink-4">{j.meta}</span>
+                    <span className="break-words text-[13px] font-medium">
+                      {j.func} · {j.type} · {j.target}
+                    </span>
+                    <span className="text-xs text-ink-4">
+                      {j.user} · {j.ticket} · {j.at}
+                    </span>
                   </span>
                 </li>
               ))}
+              {jobs.length === 0 && (
+                <li role={history.error ? 'alert' : undefined} className="px-4 py-5 text-center text-[13px] text-ink-4">
+                  {history.loading ? t.recentLoading : history.error ? t.recentError : t.recentEmpty}
+                </li>
+              )}
             </ul>
           </Card>
         </section>

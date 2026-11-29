@@ -75,8 +75,9 @@ class BizContractReader(
 				"""
 				select c.id, c.view_code, c.name, c.description, c.valid_from, c.valid_until, c.amount_finance, c.language_type,
 				       c.status_on_workflow, c.isdeleted, c.create_time, c.update_time, c.delete_time, c.migrated,
-				       c."isAutoUpdateValid" as auto_renew, c.classification, c.template_id
+				       c."isAutoUpdateValid" as auto_renew, c.classification, c.template_id, c.subsidiary_id, s.name as subsidiary_name
 				from contract_bcontract c
+				left join main_bsubsidiary s on s.id = c.subsidiary_id
 				where c.view_code = :code
 				order by c.isdeleted, c.id desc
 				limit 1
@@ -101,6 +102,8 @@ class BizContractReader(
 					rs.getBoolean("auto_renew"),
 					rs.getInt("classification"),
 					rs.getObject("template_id") as? Number,
+					(rs.getObject("subsidiary_id") as? Number)?.toLong(),
+					rs.getString("subsidiary_name").orEmpty(),
 				)
 			}.firstOrNull() ?: return@forTenant null
 
@@ -127,11 +130,21 @@ class BizContractReader(
 					grade = ContractGrade.NORMAL,
 					autoRenew = row.autoRenew,
 					documents = documents,
+					subsidiaryId = row.subsidiaryId,
+					subsidiaryName = row.subsidiaryName,
 				),
 				template = template,
 				recentHistory = RecentHistoryResponse(total = 0, items = emptyList()),
 			)
 		}
+	}
+
+	/** 삭제되지 않은 계열사. 이름 순 */
+	fun subsidiaries(schema: String): List<SubsidiaryResponse> = db().forTenant(schema) { jdbc ->
+		jdbc.query(
+			"select id, name from main_bsubsidiary where isdeleted = false order by name, id",
+			emptyMap<String, Any>(),
+		) { rs, _ -> SubsidiaryResponse(rs.getLong("id"), rs.getString("name").orEmpty()) }
 	}
 
 	private fun documents(jdbc: org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate, contractId: Long): List<ContractDocumentResponse> {
@@ -214,6 +227,8 @@ class BizContractReader(
 		val autoRenew: Boolean,
 		val classification: Int,
 		val templateId: Number?,
+		val subsidiaryId: Long?,
+		val subsidiaryName: String,
 	)
 
 	private fun ResultSet.instant(column: String): Instant? = getTimestamp(column)?.toInstant()

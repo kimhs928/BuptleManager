@@ -92,6 +92,7 @@ export function BasicTab({ contract, docs, template: tpl, onSave, onShowWorkflow
                 <StatusDot status={contract.status} tone={contract.statusCode ? mockStatusOf({ code: contract.statusCode, groupCode: contract.statusGroup ?? null }) : undefined} />
               </Row>
               <Row label={t.fields.name}>{contract.name}</Row>
+              <Row label={t.fields.subsidiary}>{contract.subsidiaryName || '-'}</Row>
               <div className="flex flex-col gap-2 border-t border-line-soft px-3.5 pb-3 pt-2.5">
                 <dt className="text-[13px]">{t.fields.summary}</dt>
                 <dd className="m-0">

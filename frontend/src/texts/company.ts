@@ -91,6 +91,38 @@ export const company = {
     unit: { count: '개', person: '명', job: '건' },
     recentTitle: '이 고객사의 최근 작업',
     recentAll: '전체 보기',
+    recentLoading: '최근 작업을 불러오는 중입니다.',
+    recentError: '최근 작업을 불러오지 못했습니다.',
+    recentEmpty: '아직 작업한 내역이 없습니다.',
+    ticketsNote: 'Zendesk 연동 전',
+    /** 처리 내역에서 자동 작업의 작업자 이름 */
+    systemUser: '시스템',
+  },
+
+  subsidiary: {
+    title: '계열사 정보',
+    total: (n: number) => `총 ${n}개`,
+    empty: '계열사가 적용되지 않았습니다.',
+    loading: '계열사 정보를 불러오는 중입니다.',
+    error: '계열사 정보를 불러오지 못했습니다.',
+    edit: '수정',
+    editTitle: (name: string) => `계열사 수정 · ${name}`,
+    action: '고객사 정보 · 계열사 수정',
+    applyToUsers: '기존 유저 계열사 정보 일괄 적용',
+    applyHint: '이 계열사에 속한 유저의 계열사명 · 계열사 코드를 저장한 값으로 바꿉니다.',
+    applyOn: '적용',
+    codeWarning: '계열사 코드는 Biz의 템플릿 · 워크플로우에서 계열사를 찾는 데 쓰일 수 있습니다. 바꾸기 전에 확인해 주세요.',
+    saved: (name: string, ticket: string) => `${name} 계열사 정보를 수정했습니다. ${ticket} 티켓으로 히스토리에 기록되었습니다.`,
+    fields: {
+      name: '계열사명',
+      corporationName: '법인명',
+      subsidiaryCode: '계열사 코드',
+      ceoName: '대표자',
+      bizRegnum: '사업자번호',
+      address: '주소',
+      createdAt: '생성일',
+      updatedAt: '수정일',
+    },
   },
 
   config: {

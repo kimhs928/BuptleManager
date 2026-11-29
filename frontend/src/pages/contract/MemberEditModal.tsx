@@ -114,6 +114,20 @@ export function MemberEditModal({ member, onClose, onSave }: Props) {
         <Field label={t.fields.sysRoles} readOnlyHint hint={internal ? t.sysRolesNote : t.externalSysNote}>
           {(id) => <TextInput id={id} readOnly value={internal && member.sysRoles.length > 0 ? member.sysRoles.join(', ') : '-'} />}
         </Field>
+        <div className="col-span-2 flex flex-col gap-2.5">
+          <Alert tone="info">{t.subsidiaryNote}</Alert>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Field label={t.fields.subsidiaryId} readOnlyHint>
+              {(id) => <TextInput id={id} readOnly value={member.subsidiaryId ?? '-'} />}
+            </Field>
+            <Field label={t.fields.subsidiaryName} readOnlyHint>
+              {(id) => <TextInput id={id} readOnly value={member.subsidiaryName || '-'} />}
+            </Field>
+            <Field label={t.fields.subsidiaryCode} readOnlyHint>
+              {(id) => <TextInput id={id} readOnly value={member.subsidiaryCode || '-'} />}
+            </Field>
+          </div>
+        </div>
       </FieldGroup>
 
       <FieldGroup title={t.groups.roles}>

@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ChevronRightIcon, CloseIcon, DownloadIcon, EditIcon, SearchIcon, SwapIcon } from '../../components/icons'
 import { CompanyShell } from '../../components/layout/CompanyShell'
@@ -7,6 +7,7 @@ import { cn } from '../../lib/cn'
 import { formatDateTime } from '../../lib/date'
 import { currentCompany } from '../../lib/selectedCompany'
 import { toCompanyUser, useCompanyUsers } from '../../hooks/useCompanyUsers'
+import { subsidiaryApi } from '../../lib/subsidiaryApi'
 import { userApi } from '../../lib/userApi'
 import type { UserUpdateBody } from '../../lib/userApi'
 import { useEnumLabels } from '../../hooks/useEnumLabels'
@@ -23,6 +24,7 @@ type Filter = {
   name: string
   email: string
   role: string
+  subsidiary: string
   phone: string
   empNo: string
   dept: string
@@ -35,7 +37,7 @@ type Filter = {
   active: string
 }
 
-const blank: Filter = { pk: '', name: '', email: '', role: '', phone: '', empNo: '', dept: '', title: '', migrated: '', loginFrom: '', createdFrom: '', joinFrom: '', updatedFrom: '', active: '' }
+const blank: Filter = { pk: '', name: '', email: '', role: '', subsidiary: '', phone: '', empNo: '', dept: '', title: '', migrated: '', loginFrom: '', createdFrom: '', joinFrom: '', updatedFrom: '', active: '' }
 
 const has = (value: string, query: string) => !query || value.toLowerCase().includes(query.trim().toLowerCase())
 
@@ -43,6 +45,7 @@ function matches(u: CompanyUser, f: Filter): boolean {
   if (!has(u.pk, f.pk) || !has(u.phone.replace(/-/g, ''), f.phone.replace(/-/g, '')) || !has(u.name, f.name) || !has(u.email, f.email)) return false
   if (!has(u.empNo, f.empNo) || !has(u.title, f.title) || !has(u.dept, f.dept)) return false
   if (f.role && !u.roles.some((r) => r === f.role)) return false
+  if (f.subsidiary && u.subsidiaryName !== f.subsidiary) return false
   if (f.active && String(u.active) !== f.active) return false
   if (f.migrated && String(u.migrated) !== f.migrated) return false
   if (f.loginFrom && u.lastLogin.slice(0, 10) < f.loginFrom) return false
@@ -81,6 +84,18 @@ export function UserListPage() {
   const [editing, setEditing] = useState<CompanyUser | null>(null)
   const [exporting, setExporting] = useState(false)
   const [toast, setToast] = useState('')
+  // 계열사 선택지는 고객사의 삭제되지 않은 계열사 전체 (소속 유저가 없어도 보인다)
+  const schema = currentCompany().schema
+  const [subsidiaryOptions, setSubsidiaryOptions] = useState<string[]>([])
+  useEffect(() => {
+    const controller = new AbortController()
+    subsidiaryApi
+      .list(schema, controller.signal)
+      .then((res) => setSubsidiaryOptions([...new Set(res.items.map((x) => x.name).filter(Boolean))].sort()))
+      // 못 불러오면 '전체'만 보인다
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [schema])
 
   const rows = users.filter((u) => matches(u, applied))
   const set = (k: keyof Filter) => (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [k]: e.target.value }))
@@ -91,6 +106,7 @@ export function UserListPage() {
     name: t.fields.name,
     email: t.fields.email,
     role: t.fields.role,
+    subsidiary: t.fields.subsidiary,
     phone: t.fields.phone,
     empNo: t.fields.empNo,
     dept: t.fields.dept,
@@ -142,6 +158,16 @@ export function UserListPage() {
               {roleOptions.map((r) => (
                 <option key={r.code} value={r.label}>
                   {r.label}
+                </option>
+              ))}
+            </Select>
+          </Labeled>
+          <Labeled label={t.fields.subsidiary}>
+            <Select className="h-9" value={draft.subsidiary} onChange={set('subsidiary')}>
+              <option value="">{t.all}</option>
+              {subsidiaryOptions.map((name) => (
+                <option key={name} value={name}>
+                  {name}
                 </option>
               ))}
             </Select>
@@ -207,13 +233,13 @@ export function UserListPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1500px] border-collapse text-[13px]">
+          <table className="w-full min-w-[1620px] border-collapse text-[13px]">
             <thead>
               <tr>
                 <th scope="col" className={cn(th, 'w-7 pl-3.5 pr-0')}>
                   <span className="sr-only">{t.columns.detail}</span>
                 </th>
-                {(['pk', 'name', 'email', 'role', 'phone', 'empNo', 'dept', 'title', 'migrated', 'lastLogin', 'dates', 'active', 'desc', 'action'] as const).map((c) => (
+                {(['pk', 'name', 'email', 'role', 'subsidiary', 'phone', 'empNo', 'dept', 'title', 'migrated', 'lastLogin', 'dates', 'active', 'desc', 'action'] as const).map((c) => (
                   <th key={c} scope="col" className={th}>
                     {t.columns[c]}
                   </th>
@@ -255,6 +281,7 @@ export function UserListPage() {
                           ))}
                         </span>
                       </td>
+                      <td className={cn(td, 'text-ink-2')}>{u.subsidiaryName || '-'}</td>
                       <td className={cn(td, 'tabular-nums text-ink-2')}>{u.phone}</td>
                       <td className={cn(td, 'font-mono text-xs text-ink-2')}>{u.empNo}</td>
                       <td className={cn(td, 'text-ink-2')}>{u.dept}</td>
@@ -290,8 +317,8 @@ export function UserListPage() {
                     </tr>
                     {isOpen && (
                       <tr className="border-t border-primary/30 bg-[#f4f8fc]">
-                        {/* 상세 · PK ~ 일자 열까지(12칸)만 펼친다 */}
-                        <td colSpan={12} className="p-0">
+                        {/* 상세 · PK ~ 일자 열까지(13칸)만 펼친다 */}
+                        <td colSpan={13} className="p-0">
                           <UserDocsDetail
                             user={u}
                             selected={open[u.id] ?? ''}
@@ -336,6 +363,7 @@ export function UserListPage() {
             if (next.title !== before.title) body.title = next.title
             if (next.desc !== before.desc) body.desc = next.desc
             if (next.empNo !== before.empNo) body.empNo = next.empNo
+            if (next.subsidiaryId && next.subsidiaryId !== before.subsidiaryId) body.subsidiaryId = next.subsidiaryId
             for (const k of ['joinedAt', 'createdAt', 'updatedAt'] as const) if (next[k] !== before[k]) body[k] = textToIso(next[k])
             const res = await userApi.update(currentCompany().schema, before.pk, body)
             const saved = toCompanyUser(res.item)

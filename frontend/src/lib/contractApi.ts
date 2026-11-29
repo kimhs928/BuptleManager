@@ -36,6 +36,8 @@ export type ContractInfoApi = {
   signType: string
   grade: 'NORMAL' | 'SECURE'
   autoRenew: boolean
+  subsidiaryId: number | null
+  subsidiaryName: string
   documents: { id: string; name: string; kind: 'FINAL' | 'ATTACHMENT' }[]
 }
 
@@ -70,6 +72,9 @@ export type MemberApi = {
   joinedAt: string
   updatedAt: string
   deletedAt: string | null
+  subsidiaryId: number | null
+  subsidiaryName: string
+  subsidiaryCode: string
 }
 
 export type HistoryExtraApi = {
@@ -139,7 +144,10 @@ async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
   return res.json() as Promise<T>
 }
 
+export type SubsidiaryApi = { id: number; name: string }
+
 export const contractApi = {
+  subsidiaries: (schema: string, signal?: AbortSignal) => get<{ items: SubsidiaryApi[] }>(`${base(schema)}/subsidiaries`, signal),
   workflow: (schema: string, id: string, signal?: AbortSignal) => get<WorkflowApi>(`${base(schema)}/${encodeURIComponent(id)}/workflow`, signal),
   members: (schema: string, id: string, signal?: AbortSignal) => get<{ items: MemberApi[] }>(`${base(schema)}/${encodeURIComponent(id)}/members`, signal),
   history: (schema: string, id: string, signal?: AbortSignal) => get<HistoryListApi>(`${base(schema)}/${encodeURIComponent(id)}/history`, signal),
@@ -173,6 +181,7 @@ export type ContractUpdateBody = {
   updatedAt?: string
   deletedAt?: string
   autoRenew?: boolean
+  subsidiaryId?: number
   audit: Audit
 }
 

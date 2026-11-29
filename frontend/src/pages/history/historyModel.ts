@@ -57,7 +57,7 @@ const LABELS: Record<string, Record<string, string>> = {
   CONTRACT_BASIC: { ...c.basicEdit.fields, idPlain: c.basicEdit.fields.id, signType: c.basicEdit.fields.sign },
   CONTRACT_MEMBER: { ...c.memberEdit.fields, signType: c.memberEdit.fields.signType },
   CONTRACT_WORKFLOW_HISTORY_EMAIL: { comment: '코멘트', user: c.historyEdit.fields.user, at: c.historyEdit.fields.at, deleted: c.historyEdit.fields.deleted, action: c.historyEdit.fields.type },
-  USER_INFO: { ...u.labels, pk: 'PK', migrated: texts.user.list.fields.migrated },
+  USER_INFO: { ...u.labels, subsidiaryId: '계열사 ID', pk: 'PK', migrated: texts.user.list.fields.migrated },
 }
 
 /** 항목 이름이 가리키는 값 종류별 표시 (참/거짓을 '활성화/비활성화'로 보여 주는 항목 등) */

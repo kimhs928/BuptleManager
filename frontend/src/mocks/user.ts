@@ -21,6 +21,9 @@ export type CompanyUser = {
   desc: string
   empNo: string
   migrated: boolean
+  /** 계열사명. 없으면 빈 문자열 */
+  subsidiaryName?: string
+  subsidiaryId?: number | null
   /** 참여 중인 문서 수 */
   docCounts: { contract: number; counsel: number; lawsuit: number }
 }

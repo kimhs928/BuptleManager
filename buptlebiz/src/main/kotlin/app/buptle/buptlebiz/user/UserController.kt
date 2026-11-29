@@ -53,6 +53,10 @@ data class CompanyUserResponse(
 	@Schema(description = "사번") val empNo: String,
 	val migrated: Boolean,
 	val docCounts: UserDocCounts,
+	@Schema(description = "계열사명 (main_userprofile.subsidiary_id 로 연결한 main_bsubsidiary.name). 없으면 빈 문자열")
+	val subsidiaryName: String,
+	@Schema(description = "계열사 ID (main_userprofile.subsidiary_id). 없으면 null")
+	val subsidiaryId: Long?,
 )
 
 @Schema(description = "바꿀 항목만 보낸다.")
@@ -67,6 +71,8 @@ data class UserUpdateRequest(
 	val title: String? = null,
 	val desc: String? = null,
 	val empNo: String? = null,
+	@Schema(description = "바꿀 계열사 ID. 삭제되지 않은 main_bsubsidiary.id")
+	val subsidiaryId: Long? = null,
 	val joinedAt: Instant? = null,
 	val createdAt: Instant? = null,
 	val updatedAt: Instant? = null,

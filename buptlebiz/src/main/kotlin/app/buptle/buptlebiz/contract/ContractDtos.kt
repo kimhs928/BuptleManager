@@ -103,6 +103,15 @@ data class ContractInfoResponse(
 	val grade: ContractGrade,
 	val autoRenew: Boolean,
 	val documents: List<ContractDocumentResponse>,
+	@Schema(description = "계열사 ID (contract_bcontract.subsidiary_id). 없으면 null")
+	val subsidiaryId: Long?,
+	@Schema(description = "계열사 이름 (main_bsubsidiary.name). 없으면 빈 문자열")
+	val subsidiaryName: String,
+)
+
+data class SubsidiaryResponse(
+	@Schema(description = "main_bsubsidiary.id") val id: Long,
+	@Schema(description = "계열사 이름") val name: String,
 )
 
 data class ContractTemplateResponse(
@@ -166,6 +175,8 @@ data class ContractUpdateRequest(
 	val deletedAt: Instant? = null,
 	val grade: ContractGrade? = null,
 	val autoRenew: Boolean? = null,
+	@Schema(description = "바꿀 계열사 ID. 삭제되지 않은 main_bsubsidiary.id")
+	val subsidiaryId: Long? = null,
 	@field:Valid
 	val audit: AuditRequest,
 )
@@ -200,6 +211,12 @@ data class ContractMemberResponse(
 	val joinedAt: Instant,
 	val updatedAt: Instant,
 	val deletedAt: Instant?,
+	@Schema(description = "계열사 ID (main_userprofile.subsidiary_id). 외부 유저이거나 없으면 null. 계약에서는 수정할 수 없다")
+	val subsidiaryId: Long?,
+	@Schema(description = "계열사명 (main_userprofile.subsidiary_id 로 연결한 main_bsubsidiary.name)")
+	val subsidiaryName: String,
+	@Schema(description = "계열사 코드 (main_bsubsidiary.subsidiary_code)")
+	val subsidiaryCode: String,
 )
 
 @Schema(description = "내부 유저(kind=internal)는 userId/name/email/roles/perm 필수, 외부 유저(kind=external)는 name/email 필수이며 역할은 서버가 상대방 서명자로 고정한다.")

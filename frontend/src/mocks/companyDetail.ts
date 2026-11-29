@@ -31,15 +31,6 @@ export const MOCK_COMPANY_DETAIL: CompanyDetail = {
   address: '서울특별시 강남구 테헤란로 123, 에이스빌딩 12층',
 }
 
-/** 운영 현황 (현재 접속·적용 컨피그 수는 화면에서 계산) */
-export const MOCK_OPS = { jobs: 9, tickets: 2 } as const
-
-export const MOCK_RECENT_JOBS = [
-  { id: 'job1', title: '계약 CT-2024-0315 참여 유저 수정', meta: '박민지 · TKT-2024-0523-002 · 2일 전' },
-  { id: 'job2', title: '세션 강제 로그아웃 (1명)', meta: '김효선 · TKT-2024-0521-007 · 4일 전' },
-  { id: 'job3', title: '유저 데이터 추출 (128명)', meta: '이준호 · TKT-2024-0518-011 · 1주 전' },
-]
-
 export type LiveUser = {
   id: string
   name: string

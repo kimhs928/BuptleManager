@@ -80,7 +80,7 @@ function MemberCard({ m, onEdit }: { m: ContractMember; onEdit: () => void }) {
         )}
       </div>
 
-      <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-[minmax(0,1fr)_220px_210px]">
+      <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-[minmax(0,1fr)_200px_200px_200px]">
         <dl className="m-0 grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-line-strong bg-line-soft text-sm shadow-card">
           <Cell label={t.cells.org}>
             <span className="flex flex-wrap items-center gap-x-1.5 leading-snug">
@@ -107,6 +107,20 @@ function MemberCard({ m, onEdit }: { m: ContractMember; onEdit: () => void }) {
             )}
           </Cell>
         </dl>
+
+        <section aria-label={t.cells.subsidiary} className="flex flex-col overflow-hidden rounded-[10px] border border-line-strong bg-surface shadow-card">
+          <h4 className="m-0 border-b border-line-strong bg-[#f2f2f5] px-3.5 py-2 text-[13px] font-bold text-ink">
+            {t.cells.subsidiary}
+          </h4>
+          <dl className="m-0 grid grid-cols-[40px_minmax(0,1fr)] content-start gap-x-2.5 gap-y-2 px-3.5 py-3 text-[13px]">
+            <dt className="text-xs text-ink-3">{t.cells.subsidiaryId}</dt>
+            <dd className="m-0 tabular-nums">{m.subsidiaryId ?? '-'}</dd>
+            <dt className="text-xs text-ink-3">{t.cells.subsidiaryName}</dt>
+            <dd className="m-0 break-words">{m.subsidiaryName || '-'}</dd>
+            <dt className="text-xs text-ink-3">{t.cells.subsidiaryCode}</dt>
+            <dd className="m-0 break-all">{m.subsidiaryCode || '-'}</dd>
+          </dl>
+        </section>
 
         <section aria-label={t.cells.sign} className="flex flex-col overflow-hidden rounded-[10px] border border-line-strong bg-surface shadow-card">
           <h4 className="m-0 border-b border-line-strong bg-[#f2f2f5] px-3.5 py-2 text-[13px] font-bold text-ink">

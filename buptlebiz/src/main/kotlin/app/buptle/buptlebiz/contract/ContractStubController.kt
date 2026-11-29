@@ -88,6 +88,14 @@ class ContractStubController(
 		return reader.search(schemaName, q, includeDeleted, page, size)
 	}
 
+	@Operation(summary = "계열사 목록", description = "계약의 계열사를 바꿀 때 고르는 목록. 삭제되지 않은 main_bsubsidiary.")
+	@GetMapping("/subsidiaries")
+	fun subsidiaries(@PathVariable schemaName: String): ListResponse<SubsidiaryResponse> {
+		requireBizCompany(schemaName)
+		val items = reader.subsidiaries(schemaName)
+		return ListResponse(items, items.size.toLong())
+	}
+
 	@Operation(
 		summary = "계약 기본 정보",
 		description = "계약 정보, 템플릿/카테고리, 최근 히스토리 3묶음. 조회하면 서버가 '최근 조회한 계약'에도 기록한다.",

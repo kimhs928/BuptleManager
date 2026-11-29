@@ -34,6 +34,8 @@ export function toContractDetail(api: ContractDetailApi): ContractDetail {
     signType: c.signType || '-',
     grade: c.grade === 'SECURE' ? '보안' : '일반(비보안)',
     autoRenew: c.autoRenew,
+    subsidiaryId: c.subsidiaryId,
+    subsidiaryName: c.subsidiaryName,
   }
 }
 

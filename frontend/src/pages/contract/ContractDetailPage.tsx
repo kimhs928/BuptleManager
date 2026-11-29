@@ -110,6 +110,7 @@ function ContractDetailView({ initial, docs, template, initialMembers, initialHi
     if (next.updatedAt !== contract.updatedAt) body.updatedAt = localToIso(next.updatedAt)
     if (next.deletedAt !== contract.deletedAt) body.deletedAt = localToIso(next.deletedAt)
     if (next.autoRenew !== contract.autoRenew) body.autoRenew = next.autoRenew
+    if (next.subsidiaryId && next.subsidiaryId !== contract.subsidiaryId) body.subsidiaryId = next.subsidiaryId
     const res = await contractApi.update(schema, contractId, body)
     setContract((prev) => ({ ...toContractDetail({ contract: res.item, template: null }), kind: prev.kind, signType: prev.signType, grade: prev.grade }))
     setToast(t.toast.basicSaved(res.changeCount || count, audit.ticket))

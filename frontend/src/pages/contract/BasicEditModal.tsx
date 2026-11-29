@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Alert, EditModal, Field, FieldGroup, RichTextEditor, Select, TextInput } from '../../components/ui'
 import type { Change } from '../../components/ui'
 import { formatDateTime } from '../../lib/date'
@@ -10,6 +10,9 @@ import { makeAudit } from './audit'
 import { ContractStatusSelect } from './ContractStatusSelect'
 import { initialStatusCode } from './statusMap'
 import type { Audit } from '../../lib/apiWrite'
+import { contractApi } from '../../lib/contractApi'
+import type { SubsidiaryApi } from '../../lib/contractApi'
+import { currentCompany } from '../../lib/selectedCompany'
 
 const t = texts.contract.basicEdit
 
@@ -32,6 +35,8 @@ function show(key: EditKey, c: ContractDetail): string {
       return t.deletedOptions[String(c.deleted) as 'true' | 'false']
     case 'summary':
       return htmlToPlain(c.summary)
+    case 'subsidiaryName':
+      return c.subsidiaryName || '-'
     default:
       return String(c[key])
   }
@@ -58,6 +63,22 @@ export function BasicEditModal({ contract, onClose, onSave, onGoWorkflow }: Prop
   const [reason, setReason] = useState('')
   const [openedAt] = useState(() => formatDateTime())
 
+  // 계열사 선택지 (삭제되지 않은 것만)
+  const [subsidiaries, setSubsidiaries] = useState<SubsidiaryApi[]>([])
+  const [subsidiaryError, setSubsidiaryError] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    contractApi
+      .subsidiaries(currentCompany().schema, controller.signal)
+      .then((r) => setSubsidiaries(r.items))
+      .catch((e: unknown) => {
+        if (!(e instanceof DOMException && e.name === 'AbortError')) setSubsidiaryError(true)
+      })
+    return () => controller.abort()
+  }, [])
+  // 지금 연결된 계열사가 삭제된 것이면 목록에 없으므로 따로 보여 준다
+  const currentMissing = contract.subsidiaryId != null && !subsidiaries.some((s) => s.id === contract.subsidiaryId)
+
   const set = <K extends keyof ContractDetail>(key: K, value: ContractDetail[K]) => setForm((f) => ({ ...f, [key]: value }))
 
   const shown = (k: EditKey, c: ContractDetail) => (k === 'status' && c === form && statusChanged && statusValue ? `${statusValue.label} (${statusValue.code})` : show(k, c))
@@ -67,7 +88,7 @@ export function BasicEditModal({ contract, onClose, onSave, onGoWorkflow }: Prop
     setStatusValue(undefined)
   }
   const resetKey = (k: EditKey) => {
-    setForm((f) => ({ ...f, [k]: contract[k], ...(k === 'status' ? { statusCode: contract.statusCode, statusGroup: contract.statusGroup } : {}) }))
+    setForm((f) => ({ ...f, [k]: contract[k], ...(k === 'subsidiaryName' ? { subsidiaryId: contract.subsidiaryId } : {}), ...(k === 'status' ? { statusCode: contract.statusCode, statusGroup: contract.statusGroup } : {}) }))
     if (k === 'status') resetStatus()
   }
   const resetAll = () => {
@@ -114,6 +135,26 @@ export function BasicEditModal({ contract, onClose, onSave, onGoWorkflow }: Prop
         </Field>
         <Field label={t.fields.name} className="col-span-2">
           {(id) => <TextInput id={id} value={form.name} onChange={(e) => set('name', e.target.value)} />}
+        </Field>
+        <Field label={t.fields.subsidiaryName} className="col-span-2" hint={subsidiaryError ? t.subsidiaryLoadFailed : undefined}>
+          {(id) => (
+            <Select
+              id={id}
+              value={form.subsidiaryId ?? ''}
+              onChange={(e) => {
+                const picked = subsidiaries.find((s) => String(s.id) === e.target.value)
+                if (picked) setForm((f) => ({ ...f, subsidiaryId: picked.id, subsidiaryName: picked.name }))
+              }}
+            >
+              {contract.subsidiaryId == null && <option value="">{t.subsidiaryPlaceholder}</option>}
+              {currentMissing && <option value={contract.subsidiaryId ?? ''}>{contract.subsidiaryName}</option>}
+              {subsidiaries.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </Select>
+          )}
         </Field>
         <Field label={t.fields.summary} className="col-span-2">
           {(id) => <RichTextEditor id={id} value={form.summary} onChange={(html) => set('summary', html)} />}
