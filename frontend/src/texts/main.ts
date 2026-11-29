@@ -20,6 +20,9 @@ export const main = {
   },
 
   recent: '최근 작업',
+  recentLoading: '불러오는 중입니다.',
+  recentError: '최근 작업을 불러오지 못했습니다.',
+  recentEmpty: '최근 한 달 동안 작업한 고객사가 없습니다.',
   enter: '고객사로 이동',
 
   /** 고객사 선택 없이 쓰는 기능 */

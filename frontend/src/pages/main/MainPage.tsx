@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useCompanySearch } from '../../hooks/useCompanySearch'
+import { useRecentCompanies } from '../../hooks/useRecentCompanies'
+import type { RecentCompany } from '../../hooks/useRecentCompanies'
 import { Header } from '../../components/layout/Header'
 import { Button, Card, NoticeBanner, OptionList, PlatformDot, SearchInput, SegmentedControl } from '../../components/ui'
 import { saveSelectedCompany } from '../../lib/selectedCompany'
 import { platformLabel } from '../../lib/platform'
 import type { ServicePlatform } from '../../lib/platform'
 import { MOCK_ACCOUNT } from '../../mocks/auth'
-import { MOCK_CONFIG_MISMATCH, MOCK_RECENT } from '../../mocks/companies'
+import { MOCK_CONFIG_MISMATCH } from '../../mocks/companies'
 import { texts } from '../../texts'
 
 const t = texts.main
@@ -81,6 +83,7 @@ export function MainPage({ configMismatch = false, onEnter }: Props) {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
 
+  const recent = useRecentCompanies()
   const q = query.trim().toLowerCase()
   const { companies: filtered, loading, error } = useCompanySearch(platform, query)
   const hasSelection = q !== '' && filtered.some((c) => c.schemaName === selected)
@@ -99,7 +102,7 @@ export function MainPage({ configMismatch = false, onEnter }: Props) {
     setQuery('')
   }
 
-  const pickRecent = (r: (typeof MOCK_RECENT)[number]) => {
+  const pickRecent = (r: RecentCompany) => {
     setPlatform(r.platform)
     setSelected(r.schema)
     setQuery(r.schema)
@@ -148,10 +151,12 @@ export function MainPage({ configMismatch = false, onEnter }: Props) {
               </form>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-ink-4">{t.recent}</span>
-                {MOCK_RECENT.map((r) => (
+                {recent.items.length === 0 && <span className="text-xs text-ink-5">{recent.loading ? t.recentLoading : recent.error ? t.recentError : t.recentEmpty}</span>}
+                {recent.items.map((r) => (
                   <button
-                    key={r.schema}
+                    key={`${r.platform}|${r.schema}`}
                     type="button"
+                    title={r.name}
                     onClick={() => pickRecent(r)}
                     className="inline-flex h-[26px] items-center gap-1.5 rounded-full bg-fill px-2.5 text-xs text-ink"
                   >
