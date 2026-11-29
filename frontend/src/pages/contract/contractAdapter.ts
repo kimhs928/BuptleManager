@@ -94,6 +94,7 @@ export function toHistoryRow(h: HistoryApi): HistoryRow {
       result: e.result ?? undefined,
       participants: e.participants ?? undefined,
       attachments: e.attachments ?? undefined,
+      scan: e.scan ?? undefined,
       transfer: e.transfer ?? undefined,
     },
   }

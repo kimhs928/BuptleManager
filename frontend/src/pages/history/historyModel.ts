@@ -56,7 +56,8 @@ const u = texts.user.edit
 const LABELS: Record<string, Record<string, string>> = {
   CONTRACT_BASIC: { ...c.basicEdit.fields, idPlain: c.basicEdit.fields.id, signType: c.basicEdit.fields.sign },
   CONTRACT_MEMBER: { ...c.memberEdit.fields, signType: c.memberEdit.fields.signType },
-  CONTRACT_WORKFLOW_HISTORY_EMAIL: { comment: '코멘트', user: c.historyEdit.fields.user, at: c.historyEdit.fields.at, deleted: c.historyEdit.fields.deleted, action: c.historyEdit.fields.type },
+  CONTRACT_WORKFLOW_HISTORY_EMAIL: { comment: '코멘트', user: c.historyEdit.fields.user, at: c.historyEdit.fields.at, deleted: c.historyEdit.fields.deleted, action: c.historyEdit.fields.type, docId: c.historyEdit.fields.docId },
+  CONTRACT_DOCUMENT: c.documents.edit.fields,
   USER_INFO: { ...u.labels, subsidiaryId: '계열사 ID', pk: 'PK', migrated: texts.user.list.fields.migrated },
 }
 

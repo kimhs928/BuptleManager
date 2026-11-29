@@ -88,7 +88,8 @@ export type HistoryExtraApi = {
   email: { subject: string; body: string; attachments: string[] } | null
   result: '승인' | '반려' | null
   participants: { name: string; role: string; change: '추가' | '삭제' | '권한 변경' }[] | null
-  attachments: { name: string; change: '추가' | '삭제' | '외부 발송' | '발송 취소' }[] | null
+  scan: { id: number; name: string } | null
+  attachments: { id: number; name: string; change: '추가' | '삭제' | '외부 발송' | '발송 취소' }[] | null
   transfer: { kind: string; from: string; to: string } | null
 }
 
@@ -159,6 +160,8 @@ export type DocumentVersionApi = {
   creator: string
   fileName: string
   scanFileName: string
+  fileObj: string
+  scanFileObj: string
   classification: DocumentCode | null
   type: DocumentCode | null
   status: DocumentCode | null
@@ -169,6 +172,9 @@ export type DocumentVersionApi = {
 }
 
 export const contractApi = {
+  updateDocument: (schema: string, id: string, documentId: number, body: DocumentUpdateBody) =>
+    sendJson<{ item: DocumentVersionApi; changeCount: number }>('PATCH', `${base(schema)}/${encodeURIComponent(id)}/documents/${documentId}`, body),
+  documentFiles: (schema: string, id: string, signal?: AbortSignal) => get<ContractFilesApi>(`${base(schema)}/${encodeURIComponent(id)}/document-files`, signal),
   documentVersions: (schema: string, id: string, signal?: AbortSignal) => get<{ items: DocumentVersionApi[] }>(`${base(schema)}/${encodeURIComponent(id)}/document-versions`, signal),
   subsidiaries: (schema: string, signal?: AbortSignal) => get<{ items: SubsidiaryApi[] }>(`${base(schema)}/subsidiaries`, signal),
   workflow: (schema: string, id: string, signal?: AbortSignal) => get<WorkflowApi>(`${base(schema)}/${encodeURIComponent(id)}/workflow`, signal),
@@ -242,4 +248,25 @@ export type MemberCreateBody = {
   audit: Audit
 }
 
-export type HistoryUpdateBody = { user?: string; at?: string; deleted?: boolean; comment?: string; audit: Audit }
+export type FileCode = { code: string; label: string }
+
+export type AttachmentFileApi = {
+  id: number
+  name: string
+  path: string
+  type: FileCode | null
+  showRange: FileCode | null
+  sendStatus: FileCode | null
+  createdAt: string | null
+  creator: string
+  deleted: boolean
+  deletedAt: string | null
+  deleter: string
+}
+
+export type ScanFileApi = { id: number; name: string; path: string; createdAt: string | null; deleted: boolean; current: boolean }
+
+export type ContractFilesApi = { attachments: AttachmentFileApi[]; scans: ScanFileApi[] }
+
+export type HistoryUpdateBody = { user?: string; at?: string; deleted?: boolean; comment?: string; docId?: number; audit: Audit }
+export type DocumentUpdateBody = { fileName?: string; fileObj?: string; scanFileName?: string; scanFileObj?: string; audit: Audit }

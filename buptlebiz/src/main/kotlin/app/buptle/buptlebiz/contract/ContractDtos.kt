@@ -336,9 +336,17 @@ data class HistoryParticipant(
 )
 
 data class HistoryAttachment(
+	@Schema(description = "main_battachment.id (이력의 file 컬럼)")
+	val id: Long,
 	val name: String,
 	@Schema(allowableValues = ["추가", "삭제", "외부 발송", "발송 취소"])
 	val change: String,
+)
+
+data class HistoryScan(
+	@Schema(description = "contract_brsdattachment.id (extra_info.registed_file_id)")
+	val id: Long,
+	val name: String,
 )
 
 data class HistoryTransfer(val kind: String, val from: String, val to: String)
@@ -364,6 +372,8 @@ data class ContractHistoryExtra(
 	val participants: List<HistoryParticipant>? = null,
 	@Schema(description = "htmlType 8 일 때")
 	val attachments: List<HistoryAttachment>? = null,
+	@Schema(description = "스캔본 등록 · 재등록 이력의 스캔본 파일")
+	val scan: HistoryScan? = null,
 	@Schema(description = "htmlType 9 일 때 담당자 전환 정보")
 	val transfer: HistoryTransfer? = null,
 )
@@ -406,6 +416,22 @@ data class ContractHistoryUpdateRequest(
 	val at: Instant? = null,
 	val deleted: Boolean? = null,
 	val comment: String? = null,
+	@Schema(description = "연결할 문서(contract_bdocument.id). 이 계약의 문서이고, 원래 doc_id 가 있는 이력만 바꿀 수 있다")
+	val docId: Long? = null,
+	@field:Valid
+	val audit: AuditRequest,
+)
+
+@Schema(description = "바꿀 항목만 보낸다. 파일 이름과 저장 경로만 바꿀 수 있다.")
+data class ContractDocumentUpdateRequest(
+	@field:Size(max = 200)
+	val fileName: String? = null,
+	@field:Size(max = 500)
+	val fileObj: String? = null,
+	@field:Size(max = 200)
+	val scanFileName: String? = null,
+	@field:Size(max = 500)
+	val scanFileObj: String? = null,
 	@field:Valid
 	val audit: AuditRequest,
 )

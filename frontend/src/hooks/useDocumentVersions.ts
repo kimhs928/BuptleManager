@@ -22,5 +22,7 @@ export function useDocumentVersions(schema: string, contractId: string) {
   }, [key, schema, contractId])
 
   const ready = state.key === key
-  return { docs: ready ? state.docs : [], loading: !ready, error: ready && state.error }
+  /** 저장한 문서를 다시 불러오지 않고 목록에 반영한다 */
+  const replace = (doc: DocumentVersionApi) => setState((s) => ({ ...s, docs: s.docs.map((d) => (d.id === doc.id ? doc : d)) }))
+  return { docs: ready ? state.docs : [], loading: !ready, error: ready && state.error, replace }
 }

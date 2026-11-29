@@ -22,7 +22,7 @@ export type TimelineRow = {
   to: string
   user: string
   stageMove: boolean
-  extra?: { signCls?: SignCls; signMethod?: SignMethodCode; compareDoc?: boolean; docId?: string }
+  extra?: { signCls?: SignCls; signMethod?: SignMethodCode; compareDoc?: boolean; docId?: string; attachments?: { id: number; name: string }[]; scan?: { id: number; name: string } }
 }
 
 export type Item<R extends TimelineRow = HistoryRow> = { type: 'node'; name: string; current: boolean } | { type: 'edge'; row: R; back: boolean }
@@ -126,6 +126,22 @@ function Entry<R extends TimelineRow>({ row, back, onEdit, onDetail, renderBody,
                 <span className="break-all">{files.length > 0 ? files.join(', ') : '-'}</span>
               </>
             )}
+          </Line>
+        )}
+        {row.extra?.attachments?.map((a) => (
+          <Line key={a.id} label={t.fileIdLabel}>
+            <code className="font-mono text-[11.5px]">{a.id}</code>
+            <span aria-hidden="true" className="mx-1.5 text-ink-5">|</span>
+            <span className="mr-1.5 text-ink-4">{t.attachment}</span>
+            <span className="break-all">{a.name || '-'}</span>
+          </Line>
+        ))}
+        {row.extra?.scan && (
+          <Line label={t.fileIdLabel}>
+            <code className="font-mono text-[11.5px]">{row.extra.scan.id}</code>
+            <span aria-hidden="true" className="mx-1.5 text-ink-5">|</span>
+            <span className="mr-1.5 text-ink-4">{t.scanFile}</span>
+            <span className="break-all">{row.extra.scan.name || '-'}</span>
           </Line>
         )}
       </div>

@@ -58,7 +58,7 @@ type Props = {
 /** 계약 진행 히스토리 · 이메일 발송 내역 */
 export function HistoryTab({ contractId, history, members, onSaveRow }: Props) {
   // doc_id 옆에 보여 줄 계약 문서 파일 이름
-  const { docs } = useDocumentVersions(currentCompany().schema, contractId)
+  const { docs, loading: docsLoading } = useDocumentVersions(currentCompany().schema, contractId)
   const docOf = (docId: string) => docs.find((d) => String(d.id) === docId)
   const stageOrder = useStageOrder()
   const [editing, setEditing] = useState<HistoryRow | null>(null)
@@ -151,6 +151,8 @@ export function HistoryTab({ contractId, history, members, onSaveRow }: Props) {
 
       {editing && (
         <HistoryEditModal
+          docs={docs}
+          docsLoading={docsLoading}
           row={editing}
           users={members}
           onClose={() => setEditing(null)}

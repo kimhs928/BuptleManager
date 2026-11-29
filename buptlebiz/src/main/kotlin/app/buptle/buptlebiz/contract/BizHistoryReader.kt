@@ -118,6 +118,7 @@ class BizHistoryReader(
 				result = if (htmlType == 5) resultOf(actionType) else null,
 				participants = if (htmlType == 7) listOf(participant(textVar, actionType)) else null,
 				attachments = if (htmlType == 8) attachments(jdbc, rs, actionType) else null,
+				scan = scan(jdbc, extra),
 				transfer = if (htmlType == 9) transfer(extra, textVar, rs.getString("action_text").orEmpty()) else null,
 			),
 		)
@@ -135,7 +136,16 @@ class BizHistoryReader(
 		val ids = (rs.getArray("file")?.array as? Array<*>)?.mapNotNull { (it as? Number)?.toLong() }.orEmpty()
 		if (ids.isEmpty()) return emptyList()
 		val change = bizEnums.label("BIZ_HISTORY_ATTACH_CHANGE", actionType)
-		return jdbc.query("select name from main_battachment where id in (:ids) order by id", mapOf("ids" to ids)) { r, _ -> HistoryAttachment(r.getString(1).orEmpty(), change) }
+		val names = jdbc.query("select id, name from main_battachment where id in (:ids)", mapOf("ids" to ids)) { r, _ -> r.getLong(1) to r.getString(2).orEmpty() }.toMap()
+		// 파일 행이 지워졌어도 이력에 남은 ID 는 보여 준다
+		return ids.map { HistoryAttachment(it, names[it].orEmpty(), change) }
+	}
+
+	/** 스캔본 등록 이력은 extra_info.registed_file_id 가 contract_brsdattachment.id 다. 이름은 파일 행에서, 없으면 이력에 남은 이름 */
+	private fun scan(jdbc: NamedParameterJdbcTemplate, extra: JsonNode?): HistoryScan? {
+		val id = extra?.get("registed_file_id")?.takeUnless { it.isNull }?.asText()?.toLongOrNull() ?: return null
+		val name = jdbc.query("select name from contract_brsdattachment where id = :id", mapOf("id" to id)) { r, _ -> r.getString(1).orEmpty() }.firstOrNull()
+		return HistoryScan(id, name ?: extra.get("scanfile_name")?.asText().orEmpty())
 	}
 
 	/** 구조화된 키가 확실한 것은 담당자 이관(29)과 변호사 전환(2030) 정도다. 나머지는 빈 값으로 둔다 */

@@ -9,6 +9,7 @@ enum class OperationSubCategory(val parent: OperationCategory, val label: String
 	CONTRACT_BASIC(OperationCategory.CONTRACT, "기본 정보"),
 	CONTRACT_MEMBER(OperationCategory.CONTRACT, "참여 유저"),
 	CONTRACT_WORKFLOW_HISTORY_EMAIL(OperationCategory.CONTRACT, "워크플로우·히스토리·이메일 발송 내역"),
+	CONTRACT_DOCUMENT(OperationCategory.CONTRACT, "문서"),
 
 	COUNSEL_BASIC(OperationCategory.COUNSEL, "기본 정보"),
 	COUNSEL_MEMBER(OperationCategory.COUNSEL, "참여 유저"),

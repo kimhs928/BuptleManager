@@ -7,6 +7,7 @@ import type { HistoryRow } from '../../mocks/contract'
 import { texts } from '../../texts'
 import { makeAudit } from './audit'
 import type { Audit } from '../../lib/apiWrite'
+import type { DocumentVersionApi } from '../../lib/contractApi'
 
 const t = texts.contract.historyEdit
 
@@ -14,16 +15,23 @@ type Props = {
   row: HistoryRow
   /** 선택할 수 있는 액션 유저 (계약 참여 유저) */
   users: string[]
+  /** 이 계약의 문서. doc_id 를 바꿀 때 파일 이름을 확인한다 */
+  docs: DocumentVersionApi[]
+  docsLoading: boolean
   onClose: () => void
   onSave: (next: HistoryRow, audit: Audit) => void | Promise<void>
 }
 
 /** 히스토리 액션 수정 */
-export function HistoryEditModal({ row, users, onClose, onSave }: Props) {
+export function HistoryEditModal({ row, users, docs, docsLoading, onClose, onSave }: Props) {
   const [user, setUser] = useState(row.user)
   const [at, setAt] = useState(row.at.replace(' ', 'T'))
   const [deleted, setDeleted] = useState<'Y' | 'N'>(row.deleted ? 'Y' : 'N')
   const [comment, setComment] = useState(row.comment)
+  const originalDocId = row.extra.docId ?? ''
+  const [docId, setDocId] = useState(originalDocId)
+  const docChanged = originalDocId !== '' && docId.trim() !== originalDocId
+  const doc = docs.find((d) => String(d.id) === docId.trim())
   const [ticket, setTicket] = useState('')
   const [reason, setReason] = useState('')
   const [openedAt] = useState(() => formatDateTime())
@@ -35,7 +43,10 @@ export function HistoryEditModal({ row, users, onClose, onSave }: Props) {
   if ((deleted === 'Y') !== row.deleted) changes.push({ field: f.deleted, before: row.deleted ? 'Y' : 'N', after: deleted, reset: () => setDeleted(row.deleted ? 'Y' : 'N') })
   if (comment !== row.comment) changes.push({ field: f.comment, before: htmlToPlain(row.comment), after: htmlToPlain(comment) || t.emptyComment, reset: () => setComment(row.comment) })
 
+  if (docChanged) changes.push({ field: f.docId, before: originalDocId, after: docId.trim() || '-', reset: () => setDocId(originalDocId) })
+
   const resetAll = () => {
+    setDocId(originalDocId)
     setUser(row.user)
     setAt(row.at.replace(' ', 'T'))
     setDeleted(row.deleted ? 'Y' : 'N')
@@ -51,14 +62,15 @@ export function HistoryEditModal({ row, users, onClose, onSave }: Props) {
       saveLabel="실행"
       changes={changes}
       onResetAll={resetAll}
-      canSubmit={at !== ''}
+      // 바꾸는 doc_id 는 이 계약의 문서로 확인돼야 저장할 수 있다
+      canSubmit={at !== '' && (!docChanged || !!doc)}
       audit={makeAudit(t.action, openedAt)}
       ticket={ticket}
       onTicketChange={setTicket}
       reason={reason}
       onReasonChange={setReason}
       onClose={onClose}
-      onSave={(_at, requester, readonly) => onSave({ ...row, user, at: at.replace('T', ' '), deleted: deleted === 'Y', comment }, { ticket: ticket.trim(), requester, reason: reason.trim(), readonly })}
+      onSave={(_at, requester, readonly) => onSave({ ...row, user, at: at.replace('T', ' '), deleted: deleted === 'Y', comment, extra: docChanged ? { ...row.extra, docId: docId.trim() } : row.extra }, { ticket: ticket.trim(), requester, reason: reason.trim(), readonly })}
     >
       <FieldGroup title={t.groups.info}>
         <Field label={f.type} readOnlyHint>
@@ -90,6 +102,30 @@ export function HistoryEditModal({ row, users, onClose, onSave }: Props) {
             </Select>
           )}
         </Field>
+        {originalDocId !== '' && (
+          <Field label={f.docId} hint={t.docHint} className="col-span-2">
+            {(id) => (
+              <span className="flex flex-col gap-1.5">
+                <TextInput id={id} inputMode="numeric" value={docId} onChange={(e) => setDocId(e.target.value.replace(/[^0-9]/g, ''))} />
+                {docsLoading ? (
+                  <span role="status" className="text-xs text-ink-4">{t.docLoading}</span>
+                ) : doc ? (
+                  <span role="status" className="flex flex-col gap-0.5 rounded-lg bg-[#f2f2f5] px-3 py-2 text-xs">
+                    <span className="break-all">
+                      <span className="text-ink-4">file_name</span> {doc.fileName || '-'}
+                    </span>
+                    <span className="break-all">
+                      <span className="text-ink-4">scanfile_name</span> {doc.scanFileName || '-'}
+                    </span>
+                    {doc.deleted && <span className="text-danger-ink">{texts.contract.documents.deleted}</span>}
+                  </span>
+                ) : (
+                  <span role="alert" className="text-xs text-danger-ink">{t.docNotFound}</span>
+                )}
+              </span>
+            )}
+          </Field>
+        )}
         <Field label={f.comment} className="col-span-2">
           {(id) => <RichTextEditor id={id} value={comment} onChange={setComment} />}
         </Field>

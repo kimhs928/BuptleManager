@@ -1,0 +1,22 @@
+-- 문서 탭의 첨부파일 값 이름. Biz 코드의 상수와 주석을 따른다
+insert into enum_sets (set_code,set_name,description,sort_order) values ('BIZ_ATTACHMENT_TYPE','계약 첨부파일 종류','main_battachment.type',1250);
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'ATTACHMENT',null,'일반 첨부파일',null,0 from enum_sets where set_code='BIZ_ATTACHMENT_TYPE';
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'ON_CREATION',null,'ON_CREATION',null,10 from enum_sets where set_code='BIZ_ATTACHMENT_TYPE';
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'ON_CREATION_MERGE',null,'ON_CREATION_MERGE',null,20 from enum_sets where set_code='BIZ_ATTACHMENT_TYPE';
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'PRSN_INFO_COLLECT',null,'개인정보처리 첨부파일',null,30 from enum_sets where set_code='BIZ_ATTACHMENT_TYPE';
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'STAMP_DUTY',null,'인지세 납부',null,40 from enum_sets where set_code='BIZ_ATTACHMENT_TYPE';
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'WORK_GUIDE_DOC',null,'작업지시서 등 필수 첨부 파일',null,50 from enum_sets where set_code='BIZ_ATTACHMENT_TYPE';
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'CONTRACT_SUITABILITY_DOC',null,'관계사 거래 적정성 검토 파일',null,60 from enum_sets where set_code='BIZ_ATTACHMENT_TYPE';
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'ADVERTISE_ASSOCIATION',null,'광고 협회 승인 대상 광고 안',null,70 from enum_sets where set_code='BIZ_ATTACHMENT_TYPE';
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'ADVERTISE_CREDIT',null,'광고 여신 승인 자료',null,80 from enum_sets where set_code='BIZ_ATTACHMENT_TYPE';
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'SEAL_ATTACHMENT',null,'전자인감 첨부파일',null,90 from enum_sets where set_code='BIZ_ATTACHMENT_TYPE';
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'STOP_ATTACHMENT',null,'계약 중단 첨부파일',null,100 from enum_sets where set_code='BIZ_ATTACHMENT_TYPE';
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'RE_OPEN_ATTACHMENT',null,'계약 재진행 첨부파일',null,110 from enum_sets where set_code='BIZ_ATTACHMENT_TYPE';
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'PDF_APPR',null,'PDF 품의서 파일',null,120 from enum_sets where set_code='BIZ_ATTACHMENT_TYPE';
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'DUE_DILIGENCE_DATA',null,'실사자료 첨부파일',null,130 from enum_sets where set_code='BIZ_ATTACHMENT_TYPE';
+insert into enum_sets (set_code,set_name,description,sort_order) values ('BIZ_ATTACHMENT_SHOW_RANGE','첨부파일 공개 범위','main_battachment.show_range_type',1260);
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'INNER',null,'사내공개',null,0 from enum_sets where set_code='BIZ_ATTACHMENT_SHOW_RANGE';
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'OUTER',null,'사외포함공개',null,10 from enum_sets where set_code='BIZ_ATTACHMENT_SHOW_RANGE';
+insert into enum_sets (set_code,set_name,description,sort_order) values ('BIZ_ATTACHMENT_SEND_STATUS','첨부파일 외부 전송 상태','main_battachment.send_status',1270);
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'NOT_SENT',null,'전송 안 함',null,0 from enum_sets where set_code='BIZ_ATTACHMENT_SEND_STATUS';
+insert into enum_values (set_id,group_id,value_code,const_name,label,remark,sort_order) select id,null,'EXTERNAL_SENT',null,'외부 전송',null,10 from enum_sets where set_code='BIZ_ATTACHMENT_SEND_STATUS';

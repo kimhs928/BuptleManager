@@ -57,6 +57,9 @@ class ContractStubController(
 
 	private fun notFoundContract(): Nothing = throw BusinessException(CommonErrorCode.NOT_FOUND, "계약을 찾을 수 없습니다.")
 
+	/** 작업 이력에는 부가 정보(extra) 전체가 아니라 바꿀 수 있는 doc_id 만 남긴다 */
+	private fun historyValues(h: ContractHistoryResponse): Map<String, Any?> = toMap(h) - "extra" + ("docId" to h.extra.docId)
+
 	/** 새 버전을 만들었을 때 되돌릴 수 있도록 작업 이력에 남길 rev_num */
 	private fun revisionValues(r: WorkflowUpdateResult, after: Boolean): Map<String, Any?> = when {
 		r.oldRev == r.newRev -> emptyMap()
@@ -141,6 +144,13 @@ class ContractStubController(
 		return ListResponse(items, items.size.toLong())
 	}
 
+	@Operation(summary = "계약 첨부파일 · 스캔본", description = "첨부파일(main_battachment)과 스캔본 등록 파일(contract_brsdattachment). 삭제 포함, 최신순.")
+	@GetMapping("/{id}/document-files")
+	fun documentFiles(@PathVariable schemaName: String, @PathVariable id: String): ContractFilesResponse {
+		requireBizCompany(schemaName)
+		return documentReader.files(schemaName, id) ?: throw BusinessException(CommonErrorCode.NOT_FOUND, "계약을 찾을 수 없습니다.")
+	}
+
 	@Operation(summary = "계약 참여 유저 정보", description = "참여일 오름차순.")
 	@GetMapping("/{id}/members")
 	fun members(
@@ -215,6 +225,28 @@ class ContractStubController(
 		return WorkflowChangeResponse(after, result.changeCount, listOf(logId))
 	}
 
+	@Operation(summary = "계약 문서 수정", description = "수정 가능: 파일 이름(file_name, scanfile_name)과 저장 경로(file_obj, scanfile_obj). 저장소의 파일은 옮기지 않는다.")
+	@PatchMapping("/{id}/documents/{documentId}")
+	fun updateDocument(
+		@PathVariable schemaName: String,
+		@PathVariable id: String,
+		@PathVariable documentId: Long,
+		@Valid @RequestBody request: ContractDocumentUpdateRequest,
+	): ChangeResponse<DocumentVersionResponse> {
+		requireBizCompany(schemaName)
+		val contract = reader.detail(schemaName, id) ?: notFoundContract()
+		fun find() = documentReader.versions(schemaName, id)?.firstOrNull { it.id == documentId } ?: throw BusinessException(CommonErrorCode.NOT_FOUND, "문서를 찾을 수 없습니다.")
+		val before = find()
+		val changed = writer.updateDocument(schemaName, id, documentId, request) ?: notFoundContract()
+		val after = find()
+		val logIds = if (changed == 0) emptyList() else listOf(
+			// 어느 문서인지 알 수 있게 문서 ID 를 수정 불가 값에 함께 남긴다
+			log(schemaName, OperationSubCategory.CONTRACT_DOCUMENT, OperationType.UPDATE, contract.contract.id, contract.contract.name, toMap(before) - "updatedAt", toMap(after) - "updatedAt",
+				request.audit.copy(readonly = request.audit.readonly.orEmpty() + ("문서 ID" to documentId.toString()))),
+		)
+		return ChangeResponse(after, changed, logIds)
+	}
+
 	@Operation(summary = "계약 히스토리 정보", description = "액션 일시 오름차순.")
 	@GetMapping("/{id}/history")
 	fun history(
@@ -243,7 +275,7 @@ class ContractStubController(
 		val before = find()
 		val changed = writer.updateHistory(schemaName, id, historyId, request) ?: notFoundContract()
 		val after = find()
-		val logId = log(schemaName, OperationSubCategory.CONTRACT_WORKFLOW_HISTORY_EMAIL, OperationType.UPDATE, contract.contract.id, contract.contract.name, before, after, request.audit)
+		val logId = log(schemaName, OperationSubCategory.CONTRACT_WORKFLOW_HISTORY_EMAIL, OperationType.UPDATE, contract.contract.id, contract.contract.name, historyValues(before), historyValues(after), request.audit)
 		return ChangeResponse(after, changed, listOf(logId))
 	}
 

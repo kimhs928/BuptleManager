@@ -161,6 +161,7 @@ function ContractDetailView({ initial, docs, template, initialMembers, initialHi
     if (next.user !== before.user) body.user = next.user
     if (next.at !== before.at) body.at = localToIso(next.at.replace(' ', 'T'))
     if (next.deleted !== before.deleted) body.deleted = next.deleted
+    if (next.extra.docId && next.extra.docId !== before.extra.docId) body.docId = Number(next.extra.docId)
     const res = await contractApi.updateHistory(schema, contractId, next.id, body)
     const saved = toHistoryRow(res.item)
     setHistory((prev) => prev.map((h) => (h.id === saved.id ? saved : h)))

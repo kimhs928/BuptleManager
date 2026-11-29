@@ -190,10 +190,66 @@ class BizContractWriter(
 			s.set("contractor_id", member.first)
 			s.set("create_user_id", member.second)
 		}
-		val changed = s.count
+		var changed = s.count
+		r.docId?.let { docId -> changed += changeHistoryDoc(jdbc, contractId, id, docId, s) }
 		s.raw("update_time", "now()")
 		if (changed > 0) s.run(jdbc, "contract_bcontract_history", "id = :id", mapOf("id" to id))
 		changed
+	}
+
+	/** 이력에 연결된 문서(extra_info.doc_id)를 바꾼다. 원래 값의 형식(숫자 · 글자)은 유지한다. 바뀌면 1 */
+	private fun changeHistoryDoc(jdbc: NamedParameterJdbcTemplate, contractId: Long, historyId: Long, docId: Long, s: Sets): Int {
+		val raw = jdbc.query("select extra_info::text from contract_bcontract_history where id = :id", mapOf("id" to historyId)) { rs, _ -> rs.getString(1) }.firstOrNull()
+		val current = raw?.let { json.readTree(it).get("doc_id") }?.takeUnless { it.isNull } ?: throw invalid("문서가 연결되지 않은 이력은 doc_id 를 바꿀 수 없습니다.")
+		if (current.asText() == docId.toString()) return 0
+		val exists = jdbc.queryForObject("select count(*) from contract_bdocument where id = :id and contract_id = :cid", mapOf("id" to docId, "cid" to contractId), Int::class.java) ?: 0
+		if (exists == 0) throw invalid("이 계약의 문서가 아닙니다: $docId")
+		val value = if (current.isNumber) docId.toString() else "\"$docId\""
+		// 컬럼이 json 이든 jsonb 든 맞도록 읽은 형식 그대로 되돌려 넣는다
+		val type = jdbc.queryForObject(
+			"select data_type from information_schema.columns where table_schema = current_schema() and table_name = 'contract_bcontract_history' and column_name = 'extra_info'",
+			emptyMap<String, Any>(),
+			String::class.java,
+		)
+		check(type == "json" || type == "jsonb") { "extra_info 의 형식을 알 수 없습니다: $type" }
+		val patched = jdbc.queryForObject(
+			"select jsonb_set(cast(:raw as jsonb), '{doc_id}', cast(:v as jsonb))::text",
+			mapOf("raw" to raw, "v" to value),
+			String::class.java,
+		)
+		s.set("extra_info", patched, type)
+		return 1
+	}
+
+	/** 계약 문서의 파일 이름과 저장 경로를 바꾼다. 저장소의 파일은 옮기지 않는다. 바뀐 항목 수. 계약이나 문서가 없으면 null */
+	fun updateDocument(schema: String, viewCode: String, documentId: Long, r: ContractDocumentUpdateRequest): Int? = db().forTenant(schema) { jdbc ->
+		val contractId = contractId(jdbc, viewCode) ?: return@forTenant null
+		val where = mapOf("id" to documentId, "cid" to contractId)
+		val current = jdbc.query(
+			"select file_name, file_obj, scanfile_name, scanfile_obj from contract_bdocument where id = :id and contract_id = :cid for update",
+			where,
+		) { rs, _ -> (1..4).map { rs.getString(it).orEmpty() } }.firstOrNull() ?: return@forTenant null
+
+		val s = Sets()
+		val (fileName, fileObj, scanName, scanObj) = current
+		r.fileName?.takeIf { it != fileName }?.let { s.set("file_name", it) }
+		r.fileObj?.takeIf { it != fileObj }?.let { s.set("file_obj", checkPath(schema, it)) }
+		r.scanFileName?.takeIf { it != scanName }?.let { s.set("scanfile_name", it) }
+		r.scanFileObj?.takeIf { it != scanObj }?.let { s.set("scanfile_obj", checkPath(schema, it)) }
+		val changed = s.count
+		if (changed > 0) {
+			s.raw("update_time", "now()")
+			s.run(jdbc, "contract_bdocument", "id = :id and contract_id = :cid", where)
+		}
+		changed
+	}
+
+	/** 다른 고객사의 파일을 가리키지 못하도록, 경로는 비우거나 이 스키마의 업로드 폴더 안이어야 한다 */
+	private fun checkPath(schema: String, path: String): String {
+		if (path.isEmpty()) return path
+		val parts = path.split('/', '\\')
+		if (!path.startsWith("uploads/$schema/") || parts.any { it == ".." || it == "." }) throw invalid("저장 경로는 uploads/$schema/ 아래여야 합니다.")
+		return path
 	}
 
 	/**
