@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { Select } from '../../components/ui'
 import { cn } from '../../lib/cn'
-import { STAGE_ORDER } from '../../mocks/contract'
-import type { ContractEmail, HistoryRow } from '../../mocks/contract'
+import { useStageOrder } from '../../hooks/useStageOrder'
+import type { HistoryRow } from '../../mocks/contract'
 import { texts } from '../../texts'
-import { EmailHistory } from './EmailHistory'
 import { HistoryExtraModal } from './HistoryExtraModal'
 import { HistoryEditModal } from './HistoryEditModal'
 import { HistoryTimeline } from './HistoryTimeline'
+import { useDocumentVersions } from '../../hooks/useDocumentVersions'
+import { currentCompany } from '../../lib/selectedCompany'
 import type { Lane } from './HistoryTimeline'
 import type { Audit } from '../../lib/apiWrite'
 
@@ -17,12 +18,12 @@ const t = texts.contract.history
 const box = 'rounded-card border border-line bg-surface shadow-card'
 
 /** 시간순 히스토리를 진행 줄로 나눈다. 단계가 되돌아가면 새 줄에서 다시 시작한다 */
-function buildLanes(history: HistoryRow[], latest: boolean): Lane[] {
+function buildLanes(history: HistoryRow[], latest: boolean, order: Record<string, number>): Lane[] {
   const sorted = [...history].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
   const lanes: Lane[] = []
   let lane: Lane | null = null
   for (const row of sorted) {
-    const back = (STAGE_ORDER[row.to] ?? 0) < (STAGE_ORDER[row.from] ?? 0)
+    const back = (order[row.to] ?? 0) < (order[row.from] ?? 0)
     if (!lane || back) {
       lane = { back, items: [] }
       lanes.push(lane)
@@ -48,14 +49,18 @@ function Legend({ className, label }: { className: string; label: string }) {
 }
 
 type Props = {
+  contractId: string
   history: HistoryRow[]
-  emails: ContractEmail[]
   members: string[]
   onSaveRow: (next: HistoryRow, audit: Audit) => void | Promise<void>
 }
 
 /** 계약 진행 히스토리 · 이메일 발송 내역 */
-export function HistoryTab({ history, emails, members, onSaveRow }: Props) {
+export function HistoryTab({ contractId, history, members, onSaveRow }: Props) {
+  // doc_id 옆에 보여 줄 계약 문서 파일 이름
+  const { docs } = useDocumentVersions(currentCompany().schema, contractId)
+  const docOf = (docId: string) => docs.find((d) => String(d.id) === docId)
+  const stageOrder = useStageOrder()
   const [editing, setEditing] = useState<HistoryRow | null>(null)
   const [detail, setDetail] = useState<HistoryRow | null>(null)
   // 검색 조건. 삭제된 히스토리는 기본으로 포함한다
@@ -75,7 +80,7 @@ export function HistoryTab({ history, emails, members, onSaveRow }: Props) {
   const flatRows = [...filtered].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
   const filtering = !includeDeleted || docOnly || !!userFilter || !!actionFilter
   const latestShown = !filtering || filtered.some((r) => r === byTime.at(-1))
-  const lanes = buildLanes(filtered, latestShown)
+  const lanes = buildLanes(filtered, latestShown, stageOrder)
   const reset = () => {
     setIncludeDeleted(true)
     setDocOnly(false)
@@ -140,11 +145,9 @@ export function HistoryTab({ history, emails, members, onSaveRow }: Props) {
           </div>
 
           {(flat ? flatRows.length === 0 : lanes.length === 0) && <p className="m-0 py-6 text-center text-[13px] text-ink-4">{t.filter.empty}</p>}
-          <HistoryTimeline lanes={lanes} flatRows={flat ? flatRows : null} latestShown={latestShown} onEdit={setEditing} onDetail={setDetail} />
+          <HistoryTimeline docOf={docOf} lanes={lanes} flatRows={flat ? flatRows : null} latestShown={latestShown} onEdit={setEditing} onDetail={setDetail} />
         </div>
       </section>
-
-      <EmailHistory emails={emails} />
 
       {editing && (
         <HistoryEditModal

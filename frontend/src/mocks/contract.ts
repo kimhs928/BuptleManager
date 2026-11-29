@@ -36,7 +36,7 @@ export type ContractDetail = {
   startDate: string
   endDate: string
   amount: number
-  lang: 'ko' | 'en' | 'ja'
+  lang: 'ko' | 'en' | 'ja' | 'zh'
   /** 상태 이름. 목업은 5개 문구, 실제 데이터는 BizContractStatus 의 이름 */
   status: string
   /** 실제 상태 코드 (BizContractStatus). 목업에는 없다 */
@@ -110,7 +110,7 @@ export type ContractMember = {
   signMethod: string
   signType: string
   signStatus: string
-  lang: 'ko' | 'en' | 'ja'
+  lang: 'ko' | 'en' | 'ja' | 'zh'
   sysRoles: string[]
   deleted: boolean
   joinedAt: string
@@ -127,12 +127,6 @@ export const MOCK_MEMBERS: ContractMember[] = [
   { id: 'm2', kind: 'internal', roles: ['검토자'], name: '이서연', email: 'seoyeon.lee@acetech.co.kr', company: '에이스테크놀로지(주)', dept: '법무팀', phone: '010-3456-7890', perm: ['조회'], signMethod: '-', signType: '-', signStatus: '-', lang: 'ko', sysRoles: ['법무검토자'], deleted: false, joinedAt: '2024-03-15T10:45', updatedAt: '2024-05-20T11:30', deletedAt: '' },
   { id: 'm3', kind: 'external', roles: ['상대방 서명자', '담당자'], name: '박성준', email: 'sj.park@cloudpartners.co.kr', company: '(주)클라우드파트너스', dept: '영업본부', phone: '010-9876-5432', perm: [], signMethod: '회사 서명', signType: '디지털 직인', signStatus: '대기', lang: 'ko', sysRoles: [], deleted: false, joinedAt: '2024-04-02T09:15', updatedAt: '2024-05-21T16:08', deletedAt: '' },
   { id: 'm4', kind: 'external', roles: ['참조'], name: '최유리', email: 'yr.choi@cloudpartners.co.kr', company: '(주)클라우드파트너스', dept: '법무팀', phone: '010-1122-3344', perm: [], signMethod: '-', signType: '-', signStatus: '-', lang: 'en', sysRoles: [], deleted: true, joinedAt: '2024-04-02T09:20', updatedAt: '2024-04-30T14:05', deletedAt: '2024-04-30T14:05' },
-]
-
-/** 내부 유저 추가 시 일치 여부를 확인하는 사내 유저 목록 */
-export const MOCK_DIRECTORY = [
-  { name: '박준호', email: 'junho.park@acetech.co.kr', userId: 'A00388' },
-  { name: '최지우', email: 'jiwoo.choi@acetech.co.kr', userId: 'A00402' },
 ]
 
 export type WorkflowAttr = {
@@ -194,9 +188,6 @@ export const MOCK_WORKFLOW_USERS: WorkflowUser[] = [
   { role: '날인 담당자', name: '김날인', email: 'seal.kim@acetech.co.kr', dept: '구매팀', stage: '서명' },
 ]
 
-/** 단계 순서. 도착 단계가 출발 단계보다 앞이면 역방향(되돌림) */
-export const STAGE_ORDER: Record<string, number> = { 초안: 0, '부서장 승인': 1, 검토: 2, '최종 승인': 3, '당사 서명': 4, '상대 서명': 5, 완료: 6 }
-
 /**
  * 히스토리 한 건의 표시 유형 (contract_history.extra_info 의 html_type).
  * action_type에 따라 자동으로 정해지며, 타임라인 항목을 어떤 모양으로 그릴지 정한다.
@@ -205,44 +196,11 @@ export type HtmlType = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
 
 export const HTML_TYPES: HtmlType[] = [1, 2, 3, 4, 5, 6, 7, 8, 9]
 
-/** html_type별 의미와 화면 모양 */
-export const HTML_TYPE_INFO: Record<HtmlType, { label: string; short: string; actions: string; screen: string }> = {
-  1: { short: '일반', label: '일반 텍스트', actions: '생성, 수정, 전송, 서명, 반려, 상태 변경, 중지/재개 등', screen: '코멘트 텍스트' },
-  2: { short: '코멘트', label: '코멘트', actions: '코멘트, 문서 멘션', screen: '입력창, 작성자, 본인이면 수정/삭제 버튼' },
-  3: { short: '승인', label: '승인 계열 (문서 비교 포함)', actions: '부서장 승인 요청, 최종 승인, 승인 결재, 서명부서 요청/승인 등', screen: '문서 이력 보기 + 다운로드 버튼' },
-  4: { short: '이메일', label: '스마트 이메일', actions: '발송/수신', screen: '이메일 본문 말줄임 + 첨부 목록' },
-  5: { short: '승인 결과', label: '승인 결과', actions: '부서장 승인 확인/반려, 검토 반려', screen: '승인 결과 형태' },
-  6: { short: '검토', label: '검토 계열 (문서 비교 포함)', actions: '검토 요청/완료/의견, 기안자 전달, 문서 변경, 재검토', screen: '문서 이력 보기 + 다운로드 버튼' },
-  7: { short: '참여자', label: '참여자 변경', actions: '참여자/관련인/서명인 추가 및 삭제, 권한 변경', screen: '참여자 목록 형태' },
-  8: { short: '첨부', label: '첨부파일', actions: '첨부 추가/삭제, 외부 발송/취소', screen: '첨부파일 형태' },
-  9: { short: '전환', label: '담당자 전환 등', actions: '변호사/기안자/부서 전환, 외부 편집, 자동 서명, 프로세스 편집', screen: '전환 정보 형태' },
-}
-
 /** 서명 구분 (sign_cls) */
 export type SignCls = 0 | 1 | 2 | 3 | 4
 
-export const SIGN_CLS: Record<SignCls, { constant: string; label: string }> = {
-  0: { constant: 'SIG_CLS_PRI', label: '개인 서명' },
-  1: { constant: 'SIG_CLS_COM', label: '기업 서명' },
-  2: { constant: 'SIG_CLS_HAND', label: '수기 서명' },
-  3: { constant: 'SIG_CLS_GROUP_SIGN_SKIP', label: '그룹 사인 완료' },
-  4: { constant: 'SIG_CLS_AFFIXING_DEPT', label: '서명부서 담당자 서명 (인감 관리)' },
-}
-
 /** 서명 방법 */
 export type SignMethodCode = 0 | 1 | 2 | 3 | 4 | 22
-
-export const SIGN_METHOD_CODE: Record<SignMethodCode, string> = {
-  0: 'SMS 인증',
-  1: '공동인증서',
-  2: '디지털 직인',
-  3: '개인 서명',
-  4: '수기',
-  22: '전자 인감',
-}
-
-/** compare_doc이 true여도 문서 이력 버튼을 숨기는 action_text */
-export const COMPARE_HIDDEN_ACTIONS = ['검토 의견', '계약 반려', '계약 중지', '계약 재검토 진행', '(Migration)']
 
 /** 히스토리에 함께 저장되는 부가 정보 (extra_info) */
 export type HistoryExtra = {

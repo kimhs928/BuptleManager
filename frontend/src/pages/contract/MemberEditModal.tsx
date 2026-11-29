@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { fromSignList, SIGN_NONE, toSignList, withCurrent } from './signOptions'
+import { useLanguages, useMemberOptions } from '../../hooks/useMemberOptions'
+import { fromSignList, toSignList, withCurrent } from './signOptions'
 import { useSignTypeOptions } from '../../hooks/useSignTypeOptions'
 import { Alert, Button, CheckGroup, GroupField, EditModal, Field, FieldGroup, Select, TextInput } from '../../components/ui'
 import type { Change } from '../../components/ui'
@@ -11,26 +12,19 @@ import { joinList } from './format'
 import type { Audit } from '../../lib/apiWrite'
 
 const t = texts.contract.memberEdit
-const opt = texts.contract.memberOptions
 
 type FieldKey = keyof typeof t.fields
-
-/** 서명 정보를 고치려면 권한에 있어야 하는 값 */
-const SIGN_PERM = '서명'
-/** 서명 상태 값. 완료는 유저가 직접 서명해야만 되고, 취소하면 대기로 돌아간다 */
-const SIGN_DONE = '완료'
-const SIGN_PENDING = '대기'
 
 const internalKeys: FieldKey[] = ['roles', 'perm', 'dept', 'phone', 'lang', 'signMethod', 'signType', 'signStatus', 'joinedAt', 'updatedAt', 'deleted', 'deletedAt']
 const externalKeys: FieldKey[] = ['name', 'email', 'company', 'dept', 'phone', 'lang', 'signMethod', 'signType', 'signStatus', 'joinedAt', 'updatedAt', 'deleted', 'deletedAt']
 
-function show(key: FieldKey, m: ContractMember): string {
+function show(key: FieldKey, m: ContractMember, langName: (code: string) => string): string {
   switch (key) {
     case 'roles':
     case 'perm':
       return joinList(m[key], texts.contract.none)
     case 'lang':
-      return texts.contract.lang[m.lang]
+      return langName(m.lang)
     case 'deleted':
       return t.deletedOptions[String(m.deleted) as 'true' | 'false']
     case 'joinedAt':
@@ -55,20 +49,22 @@ export function MemberEditModal({ member, onClose, onSave }: Props) {
   const [reason, setReason] = useState('')
   const [openedAt] = useState(() => formatDateTime())
 
+  const opt = useMemberOptions()
+  const languages = useLanguages()
   const internal = member.kind === 'internal'
   const set = <K extends keyof ContractMember>(key: K, value: ContractMember[K]) => setForm((f) => ({ ...f, [key]: value }))
 
   const changes: Change[] = (internal ? internalKeys : externalKeys)
-    .filter((k) => show(k, form) !== show(k, member))
-    .map((k) => ({ field: t.fields[k], before: show(k, member), after: show(k, form), reset: () => setForm((f) => ({ ...f, [k]: member[k as keyof ContractMember] })) }))
+    .filter((k) => show(k, form, languages.label) !== show(k, member, languages.label))
+    .map((k) => ({ field: t.fields[k], before: show(k, member, languages.label), after: show(k, form, languages.label), reset: () => setForm((f) => ({ ...f, [k]: member[k as keyof ContractMember] })) }))
 
   const kindLabel = texts.contract.members.kind[member.kind]
   // 내부 유저는 권한에 '서명'이 체크되어 있을 때만 서명 정보를 고칠 수 있다
   // 서명 방식·종류는 여러 개를 고를 수 있다. 값은 ', ' 로 이어 붙인 글자(없으면 '-')로 들고 있다
   const signTypeEnum = useSignTypeOptions()
-  const methodOptions = withCurrent(opt.signMethods.filter((o) => o !== SIGN_NONE), toSignList(form.signMethod))
+  const methodOptions = withCurrent(opt.signMethods, toSignList(form.signMethod))
   const typeOptions = withCurrent(signTypeEnum, toSignList(form.signType))
-  const signLocked = internal && !form.perm.includes(SIGN_PERM)
+  const signLocked = internal && !form.perm.includes(opt.signPerm)
 
   return (
     <EditModal
@@ -103,9 +99,9 @@ export function MemberEditModal({ member, onClose, onSave }: Props) {
         <Field label={t.fields.lang}>
           {(id) => (
             <Select id={id} value={form.lang} onChange={(e) => set('lang', e.target.value as ContractMember['lang'])}>
-              {(Object.keys(texts.contract.lang) as ContractMember['lang'][]).map((k) => (
-                <option key={k} value={k}>
-                  {texts.contract.lang[k]}
+              {languages.options.map((o) => (
+                <option key={o.code} value={o.code}>
+                  {o.label}
                 </option>
               ))}
             </Select>
@@ -137,7 +133,7 @@ export function MemberEditModal({ member, onClose, onSave }: Props) {
               <CheckGroup label={t.fields.roles} options={opt.roles} value={form.roles} onChange={(v) => set('roles', v)} />
             </GroupField>
             <GroupField label={t.fields.perm}>
-              <CheckGroup label={t.fields.perm} options={opt.permsEdit} value={form.perm} onChange={(v) => set('perm', v)} />
+              <CheckGroup label={t.fields.perm} options={opt.perms} value={form.perm} onChange={(v) => set('perm', v)} />
             </GroupField>
           </>
         ) : (
@@ -169,8 +165,8 @@ export function MemberEditModal({ member, onClose, onSave }: Props) {
           {(id) => (
             <div className="flex items-center gap-2">
               <TextInput id={id} readOnly value={form.signStatus} />
-              {form.signStatus === SIGN_DONE && (
-                <Button type="button" variant="secondary" disabled={signLocked} onClick={() => set('signStatus', SIGN_PENDING)} className="h-[38px] shrink-0 whitespace-nowrap text-danger-ink">
+              {form.signStatus === opt.signDone && (
+                <Button type="button" variant="secondary" disabled={signLocked} onClick={() => set('signStatus', opt.signPending)} className="h-[38px] shrink-0 whitespace-nowrap text-danger-ink">
                   {t.signCancel}
                 </Button>
               )}

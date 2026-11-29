@@ -1,5 +1,6 @@
 package app.buptle.buptlebiz.contract
 
+import app.buptle.buptlebiz.BizEnums
 import app.buptle.buptlebiz.db.BizDatabase
 import app.buptle.operation.enums.EnumCatalogRepository
 import tools.jackson.databind.JsonNode
@@ -19,6 +20,7 @@ class BizHistoryReader(
 	private val biz: ObjectProvider<BizDatabase>,
 	private val enums: EnumCatalogRepository,
 	private val json: ObjectMapper,
+	private val bizEnums: BizEnums,
 ) {
 
 	/** 계약(view_code)이 없으면 null */
@@ -55,7 +57,7 @@ class BizHistoryReader(
 		db().forTenant(schema) { jdbc ->
 			val contractId = contractId(jdbc, viewCode) ?: return@forTenant null
 			val contractName = jdbc.queryForObject("select coalesce(name, '') from contract_bcontract where id = :cid", mapOf("cid" to contractId), String::class.java).orEmpty()
-			val fixed = mapOf("company" to companyName, "contitle" to contractName, "systemname" to SYSTEM_NAME)
+			val fixed = mapOf("company" to companyName, "contitle" to contractName, "systemname" to bizEnums.label("BIZ_SYSTEM_TEXT", "SYSTEM_NAME"))
 			jdbc.query(
 				"""
 				select m.id, m.created_time, m.modified_time, m.user_name, m.from_email, m.target_email, m.link,
@@ -121,36 +123,18 @@ class BizHistoryReader(
 		)
 	}
 
-	private fun resultOf(actionType: Int) = when (actionType) {
-		23 -> "승인"
-		24, 73 -> "반려"
-		else -> null
-	}
+	private fun resultOf(actionType: Int) = bizEnums.labels("BIZ_HISTORY_RESULT")[actionType.toString()]
 
 	private fun participant(textVar: JsonNode?, actionType: Int) = HistoryParticipant(
 		name = textVar?.get("대상유저")?.asText().orEmpty(),
-		role = when (actionType) {
-			2004, 2005 -> "서명인"
-			1004, 1005 -> "관련인"
-			else -> "참여자"
-		},
-		change = when (actionType) {
-			4, 1004, 2004, 46 -> "추가"
-			5, 1005, 2005, 47 -> "삭제"
-			else -> "권한 변경"
-		},
+		role = bizEnums.label("BIZ_HISTORY_PARTICIPANT_ROLE", actionType),
+		change = bizEnums.label("BIZ_HISTORY_CHANGE", actionType),
 	)
 
 	private fun attachments(jdbc: NamedParameterJdbcTemplate, rs: ResultSet, actionType: Int): List<HistoryAttachment> {
 		val ids = (rs.getArray("file")?.array as? Array<*>)?.mapNotNull { (it as? Number)?.toLong() }.orEmpty()
 		if (ids.isEmpty()) return emptyList()
-		val change = when (actionType) {
-			8 -> "추가"
-			9 -> "삭제"
-			171 -> "외부 발송"
-			172 -> "발송 취소"
-			else -> "추가"
-		}
+		val change = bizEnums.label("BIZ_HISTORY_ATTACH_CHANGE", actionType)
 		return jdbc.query("select name from main_battachment where id in (:ids) order by id", mapOf("ids" to ids)) { r, _ -> HistoryAttachment(r.getString(1).orEmpty(), change) }
 	}
 
@@ -197,7 +181,6 @@ class BizHistoryReader(
 	}
 
 	private companion object {
-		const val SYSTEM_NAME = "법무관리시스템"
 		val PLACEHOLDER = Regex("""@@(\w+)@@""")
 
 		val SENDER_PREFIX = Regex("""^\s*\d*\s*->""")

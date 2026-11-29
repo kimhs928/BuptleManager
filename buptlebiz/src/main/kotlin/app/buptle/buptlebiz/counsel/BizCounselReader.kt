@@ -1,5 +1,6 @@
 package app.buptle.buptlebiz.counsel
 
+import app.buptle.buptlebiz.BizEnums
 import app.buptle.buptlebiz.db.BizDatabase
 import app.buptle.core.api.PageResponse
 import app.buptle.operation.enums.EnumCatalogRepository
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Component
 class BizCounselReader(
 	private val biz: ObjectProvider<BizDatabase>,
 	private val enums: EnumCatalogRepository,
+	private val bizEnums: BizEnums,
 ) {
 
 	fun search(schema: String, q: String?, includeDeleted: Boolean, page: Int, size: Int): PageResponse<CounselSummaryResponse> {
@@ -187,10 +189,11 @@ class BizCounselReader(
 				rs.getLong("user_id").toString(), rs.getString("first_name").orEmpty(), rs.getString("email").orEmpty(),
 				rs.getString("department").orEmpty(), rs.getString("tel_num").orEmpty(),
 				buildList {
-					if (rs.getBoolean("is_admin")) add("관리자")
-					if (rs.getBoolean("is_lawyer")) add("법무검토자")
-					if (rs.getBoolean("is_viewer")) add("조회자")
-					if (isEmpty()) add("일반유저")
+					val names = bizEnums.labels("BIZ_USER_SYSTEM_ROLE")
+					if (rs.getBoolean("is_admin")) add(names["ADMIN"] ?: "ADMIN")
+					if (rs.getBoolean("is_lawyer")) add(names["LAWYER"] ?: "LAWYER")
+					if (rs.getBoolean("is_viewer")) add(names["VIEWER"] ?: "VIEWER")
+					if (isEmpty()) add(names["NORMAL"] ?: "NORMAL")
 				},
 			)
 		}.toMap()

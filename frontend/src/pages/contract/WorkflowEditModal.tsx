@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CheckGroup, GroupField, EditModal, Field, FieldGroup, TextInput } from '../../components/ui'
+import { Alert, CheckGroup, GroupField, EditModal, Field, FieldGroup, TextInput } from '../../components/ui'
 import type { Change } from '../../components/ui'
 import { formatDateTime } from '../../lib/date'
 import type { Workflow } from '../../mocks/contract'
@@ -11,13 +11,14 @@ import type { Audit } from '../../lib/apiWrite'
 const t = texts.contract.workflowEdit
 
 type Props = {
+  contractId: string
   workflow: Workflow
   onClose: () => void
   onSave: (next: Workflow, changeCount: number, audit: Audit) => void | Promise<void>
 }
 
 /** 워크플로우 변경 */
-export function WorkflowEditModal({ workflow, onClose, onSave }: Props) {
+export function WorkflowEditModal({ contractId, workflow, onClose, onSave }: Props) {
   const [form, setForm] = useState<Workflow>(workflow)
   const [ticket, setTicket] = useState('')
   const [reason, setReason] = useState('')
@@ -35,7 +36,7 @@ export function WorkflowEditModal({ workflow, onClose, onSave }: Props) {
   return (
     <EditModal
       title={t.title}
-      description={t.description('CT-2024-0315')}
+      description={t.description(contractId)}
       saveLabel="실행"
       changes={changes}
       onResetAll={() => setForm(workflow)}
@@ -48,6 +49,7 @@ export function WorkflowEditModal({ workflow, onClose, onSave }: Props) {
       onClose={onClose}
       onSave={(_at, requester, readonly) => onSave(form, changes.length, { ticket: ticket.trim(), requester, reason: reason.trim(), readonly })}
     >
+      <Alert tone="info">{t.revisionNote}</Alert>
       <FieldGroup title={t.groups.workflow}>
         <Field label={t.fields.name} readOnlyHint>
           {(id) => <TextInput id={id} readOnly value={form.name} />}

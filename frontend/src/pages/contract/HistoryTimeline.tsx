@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import { ChevronDownIcon, EditIcon, EyeIcon, UndoIcon } from '../../components/icons'
 import { RichText } from '../../components/ui'
 import { cn } from '../../lib/cn'
-import { SIGN_CLS, SIGN_METHOD_CODE, STAGE_ORDER } from '../../mocks/contract'
+import { useEnumLabels } from '../../hooks/useEnumLabels'
+import { useStageOrder } from '../../hooks/useStageOrder'
 import type { HistoryRow, SignCls, SignMethodCode } from '../../mocks/contract'
 import { texts } from '../../texts'
 import { DeletedBadge } from './shared'
@@ -34,6 +35,8 @@ type Handlers<R extends TimelineRow> = {
   onDetail?: (row: R) => void
   /** 있으면 이력의 기본 코멘트 줄 대신 이 내용을 그린다 (본문 · 코멘트 토글 등) */
   renderBody?: (row: R) => ReactNode
+  /** 있으면 doc_id 옆에 그 문서의 파일 이름을 보여 준다 */
+  docOf?: (docId: string) => { fileName: string; scanFileName: string } | undefined
 }
 
 /** 세로선 위의 한 칸. 왼쪽에 일시, 가운데에 선과 점, 오른쪽에 내용 */
@@ -68,10 +71,15 @@ export function Line({ label, children }: { label: string; children: ReactNode }
   )
 }
 
-function Entry<R extends TimelineRow>({ row, back, onEdit, onDetail, renderBody }: { row: R; back: boolean } & Handlers<R>) {
+function Entry<R extends TimelineRow>({ row, back, onEdit, onDetail, renderBody, docOf }: { row: R; back: boolean } & Handlers<R>) {
+  const signClasses = useEnumLabels('BIZ_HISTORY_SIGN_CLS')
+  const signMethods = useEnumLabels('BIZ_SIGN_METHOD')
   const signCls = row.extra?.signCls
   const signMethod = row.extra?.signMethod
-  const docId = row.extra?.compareDoc ? row.extra.docId : undefined
+  // 계약 문서를 알려 주는 화면(계약)은 doc_id 가 있는 모든 이력에, 그 밖에는 문서 비교 이력에만 보여 준다
+  const docId = docOf || row.extra?.compareDoc ? row.extra?.docId : undefined
+  const doc = docId ? docOf?.(docId) : undefined
+  const files = doc ? [doc.fileName, doc.scanFileName].filter(Boolean) : []
   return (
     <div
       className={cn(
@@ -99,11 +107,11 @@ function Entry<R extends TimelineRow>({ row, back, onEdit, onDetail, renderBody 
             )}
         {signCls !== undefined && (
           <Line label={t.signLabel}>
-            {SIGN_CLS[signCls].label.split(' ')[0]}
+            {signClasses.label(String(signCls)).split(' ')[0]}
             {signMethod !== undefined && (
               <>
                 <span aria-hidden="true" className="mx-1.5 text-ink-5">|</span>
-                {SIGN_METHOD_CODE[signMethod]}
+                {signMethods.label(String(signMethod))}
               </>
             )}
           </Line>
@@ -111,6 +119,13 @@ function Entry<R extends TimelineRow>({ row, back, onEdit, onDetail, renderBody 
         {docId && (
           <Line label={t.docIdLabel}>
             <code className="font-mono text-[11.5px]">{docId}</code>
+            {doc && (
+              <>
+                <span aria-hidden="true" className="mx-1.5 text-ink-5">|</span>
+                <span className="mr-1.5 text-ink-4">{t.contractDoc}</span>
+                <span className="break-all">{files.length > 0 ? files.join(', ') : '-'}</span>
+              </>
+            )}
           </Line>
         )}
       </div>
@@ -183,14 +198,16 @@ type Props<R extends TimelineRow> = Handlers<R> & {
 }
 
 /** 진행 히스토리 (세로 타임라인). 계약 · 자문에서 같이 쓴다 */
-export function HistoryTimeline<R extends TimelineRow>({ lanes, flatRows, latestShown, stageOrder = STAGE_ORDER, onEdit, onDetail, renderBody }: Props<R>) {
-  const handlers = { onEdit, onDetail, renderBody }
+export function HistoryTimeline<R extends TimelineRow>({ lanes, flatRows, latestShown, stageOrder, onEdit, onDetail, renderBody, docOf }: Props<R>) {
+  const handlers = { onEdit, onDetail, renderBody, docOf }
+  const contractOrder = useStageOrder()
+  const order = stageOrder ?? contractOrder
   // 접어 둔 진행 줄 번호
   const [folded, setFolded] = useState<number[]>([])
   const toggle = (i: number) => setFolded((f) => (f.includes(i) ? f.filter((x) => x !== i) : [...f, i]))
 
   if (flatRows) {
-    return <Timeline items={flatRows.map((row): Item<R> => ({ type: 'edge', row, back: (stageOrder[row.to] ?? 0) < (stageOrder[row.from] ?? 0) }))} handlers={handlers} />
+    return <Timeline items={flatRows.map((row): Item<R> => ({ type: 'edge', row, back: (order[row.to] ?? 0) < (order[row.from] ?? 0) }))} handlers={handlers} />
   }
 
   return (

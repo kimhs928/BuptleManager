@@ -1,5 +1,6 @@
 package app.buptle.buptlebiz.contract
 
+import app.buptle.buptlebiz.BizEnums
 import app.buptle.buptlebiz.db.BizDatabase
 import app.buptle.operation.enums.EnumCatalogRepository
 import tools.jackson.databind.JsonNode
@@ -18,6 +19,7 @@ class BizWorkflowReader(
 	private val biz: ObjectProvider<BizDatabase>,
 	private val enums: EnumCatalogRepository,
 	private val json: ObjectMapper,
+	private val bizEnums: BizEnums,
 ) {
 
 	/** 계약(view_code)이 없으면 null. workflow 가 연결되지 않은 계약은 이름과 목록이 비어 있다 */
@@ -77,7 +79,7 @@ class BizWorkflowReader(
 				name = head.name.orEmpty(),
 				rev = head.rev.orEmpty(),
 				attrs = attrs,
-				users = users.map { WorkflowUser(roleLabels[it.role.toString()] ?: it.role.toString(), it.name, it.email, it.dept, groupNames[it.groupCode].orEmpty(), null) },
+				users = users.map { WorkflowUser(roleLabels[it.role.toString()] ?: it.role.toString(), it.name, it.email, it.dept, groupNames[it.groupCode].orEmpty()) },
 				process = groups.map { g ->
 					WorkflowStage(
 						name = g.name,
@@ -114,7 +116,7 @@ class BizWorkflowReader(
 		}.map { item?.byCode?.get(it) ?: it }
 		val type = node.get("type")?.asText()
 		val multi = type == "check" || (type == null && value?.isArray == true)
-		return WorkflowAttr(key, item?.label ?: ATTR_LABEL[keyName] ?: keyName, if (multi) "multi" else "single", item?.options.orEmpty(), values)
+		return WorkflowAttr(key, item?.label ?: keyName, if (multi) "multi" else "single", item?.options.orEmpty(), values)
 	}
 
 	/**
@@ -125,7 +127,8 @@ class BizWorkflowReader(
 		val node = raw?.let { runCatching { json.readTree(it) }.getOrNull() } ?: return null
 		if (node.get("key_name")?.asText() != "dept_confirm") return null
 		val allowed = node.get("dept_edit_allow")?.let { text(it).trim('"') } == "1"
-		return WorkflowAttr(DEPT_EDIT_ALLOW, DEPT_EDIT_LABEL, "single", listOf(ALLOWED, NOT_ALLOWED), listOf(if (allowed) ALLOWED else NOT_ALLOWED))
+		val options = bizEnums.values("BIZ_DEPT_EDIT_ALLOW").map { it.second }
+		return WorkflowAttr(DEPT_EDIT_ALLOW, DEPT_EDIT_LABEL, "single", options, listOf(bizEnums.label("BIZ_DEPT_EDIT_ALLOW", if (allowed) "1" else "0")))
 	}
 
 	private fun text(n: JsonNode) = if (n.isString) n.asText() else n.toString()
@@ -143,8 +146,6 @@ class BizWorkflowReader(
 
 		const val DEPT_EDIT_ALLOW = "dept_edit_allow"
 		const val DEPT_EDIT_LABEL = "부서장 수정 권한"
-		const val ALLOWED = "허용"
-		const val NOT_ALLOWED = "미허용"
 
 		/** 서로 다른 항목(5번, 9번)이 같은 key_name 을 쓰는 키 */
 		val SHARED_KEYS = setOf("user_confirm")
@@ -162,13 +163,5 @@ class BizWorkflowReader(
 
 		/** 전임자 역할. 단계의 담당자로는 보여 주지 않는다 */
 		val PREDECESSOR_ROLES = setOf(9, 10, 11, 14, 27)
-
-		val ATTR_LABEL = mapOf(
-			"contract_type" to "계약 형태",
-			"sign_type" to "서명 방식",
-			"legal_review" to "법무 검토",
-			"dept_confirm" to "부서장 승인",
-			"user_confirm" to "최종 승인",
-		)
 	}
 }

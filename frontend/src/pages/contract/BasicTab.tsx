@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { EditIcon, FileIcon, LockIcon } from '../../components/icons'
 import { Button, RichText } from '../../components/ui'
+import { useLanguages } from '../../hooks/useMemberOptions'
 import { cn } from '../../lib/cn'
 import { useHistory } from '../../hooks/useHistory'
 import { currentCompany } from '../../lib/selectedCompany'
@@ -12,7 +13,7 @@ import { BasicEditModal } from './BasicEditModal'
 import { showDateTime } from './format'
 import type { ContractDoc, ContractTemplate } from './contractAdapter'
 import { StatusDot } from './shared'
-import { mockStatusOf } from './statusMap'
+import { statusColor } from './statusColor'
 import type { Audit } from '../../lib/apiWrite'
 
 /** 최근 히스토리에 보여 주는 최대 건수 */
@@ -66,6 +67,7 @@ type Props = {
 
 /** 기본 정보 탭 */
 export function BasicTab({ contract, docs, template: tpl, onSave, onShowWorkflow }: Props) {
+  const languages = useLanguages()
   const [editing, setEditing] = useState(false)
 
   // 이 계약의 처리 내역(변경 히스토리). 전체 보기는 검색 조건이 걸린 처리 내역 히스토리 화면으로 연다
@@ -89,7 +91,7 @@ export function BasicTab({ contract, docs, template: tpl, onSave, onShowWorkflow
                 {contract.id}
               </Row>
               <Row label={t.fields.status}>
-                <StatusDot status={contract.status} tone={contract.statusCode ? mockStatusOf({ code: contract.statusCode, groupCode: contract.statusGroup ?? null }) : undefined} />
+                <StatusDot status={contract.status} color={statusColor(contract.statusCode, contract.statusGroup)} />
               </Row>
               <Row label={t.fields.name}>{contract.name}</Row>
               <Row label={t.fields.subsidiary}>{contract.subsidiaryName || '-'}</Row>
@@ -105,9 +107,33 @@ export function BasicTab({ contract, docs, template: tpl, onSave, onShowWorkflow
               <Row label={t.fields.amount}>
                 <span className="tabular-nums">{texts.contract.won(contract.amount)}</span>
               </Row>
-              <Row label={t.fields.lang}>{texts.contract.lang[contract.lang]}</Row>
+              <Row label={t.fields.lang}>{languages.label(contract.lang)}</Row>
               <Row label={t.fields.migration}>{contract.migration ? t.migrationYes : t.migrationNo}</Row>
               <Row label={t.fields.deleted}>{contract.deleted ? t.deletedYes : t.deletedNo}</Row>
+            </dl>
+          </Block>
+
+          <Block id="contract-props" title={t.propsTitle}>
+            <dl className={cn(box, 'm-0 grid grid-cols-2 lg:grid-cols-4')}>
+              {(
+                [
+                  [t.props.kind, contract.kind],
+                  [t.props.sign, contract.signType],
+                  [t.props.grade, contract.grade],
+                ] as const
+              ).map(([label, value], i) => (
+                <div key={label} className={cn('flex flex-col gap-1 px-4 py-3', i > 0 && 'border-l border-line-soft')}>
+                  <dt className="text-xs text-ink-4">{label}</dt>
+                  <dd className="m-0 text-sm font-medium">{value}</dd>
+                </div>
+              ))}
+              <div className="flex flex-col gap-1 border-l border-line-soft px-4 py-3">
+                <dt className="text-xs text-ink-4">{t.props.autoRenew}</dt>
+                <dd className="m-0 flex items-center gap-[7px] text-sm font-medium">
+                  <span aria-hidden="true" className={cn('inline-block size-2 rounded-full', contract.autoRenew ? 'bg-success' : 'bg-ink-5')} />
+                  {contract.autoRenew ? t.autoRenewOn : t.autoRenewOff}
+                </dd>
+              </div>
             </dl>
           </Block>
 
@@ -143,30 +169,6 @@ export function BasicTab({ contract, docs, template: tpl, onSave, onShowWorkflow
                 <span className={cn('text-[13px] tabular-nums', contract.deletedAt ? 'font-medium' : 'text-ink-5')}>{showDateTime(contract.deletedAt)}</span>
               </div>
             </div>
-          </Block>
-
-          <Block id="contract-props" title={t.propsTitle}>
-            <dl className={cn(box, 'm-0 grid grid-cols-2 lg:grid-cols-4')}>
-              {(
-                [
-                  [t.props.kind, contract.kind],
-                  [t.props.sign, contract.signType],
-                  [t.props.grade, contract.grade],
-                ] as const
-              ).map(([label, value], i) => (
-                <div key={label} className={cn('flex flex-col gap-1 px-4 py-3', i > 0 && 'border-l border-line-soft')}>
-                  <dt className="text-xs text-ink-4">{label}</dt>
-                  <dd className="m-0 text-sm font-medium">{value}</dd>
-                </div>
-              ))}
-              <div className="flex flex-col gap-1 border-l border-line-soft px-4 py-3">
-                <dt className="text-xs text-ink-4">{t.props.autoRenew}</dt>
-                <dd className="m-0 flex items-center gap-[7px] text-sm font-medium">
-                  <span aria-hidden="true" className={cn('inline-block size-2 rounded-full', contract.autoRenew ? 'bg-success' : 'bg-ink-5')} />
-                  {contract.autoRenew ? t.autoRenewOn : t.autoRenewOff}
-                </dd>
-              </div>
-            </dl>
           </Block>
 
           <Block id="contract-docs" title={t.docsTitle}>

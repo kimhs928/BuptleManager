@@ -46,6 +46,7 @@ class ContractStubController(
 	private val memberReader: BizMemberReader,
 	private val historyReader: BizHistoryReader,
 	private val workflowReader: BizWorkflowReader,
+	private val documentReader: BizDocumentVersionReader,
 	private val writer: BizContractWriter,
 	private val recorder: OperationLogRecorder,
 	private val json: ObjectMapper,
@@ -55,6 +56,13 @@ class ContractStubController(
 	private fun toMap(o: Any?): Map<String, Any?> = if (o == null) emptyMap() else json.convertValue(o, Map::class.java) as Map<String, Any?>
 
 	private fun notFoundContract(): Nothing = throw BusinessException(CommonErrorCode.NOT_FOUND, "계약을 찾을 수 없습니다.")
+
+	/** 새 버전을 만들었을 때 되돌릴 수 있도록 작업 이력에 남길 rev_num */
+	private fun revisionValues(r: WorkflowUpdateResult, after: Boolean): Map<String, Any?> = when {
+		r.oldRev == r.newRev -> emptyMap()
+		after -> mapOf("rev_num" to r.newRev, "새 계약용 rev_num" to r.latestRev)
+		else -> mapOf("rev_num" to r.oldRev, "새 계약용 rev_num" to null)
+	}
 
 	/** 수정 작업을 작업 이력에 남긴다. 바뀐 항목만 전/후 값으로 기록한다. 남긴 이력의 ID */
 	private fun log(schemaName: String, sub: OperationSubCategory, type: OperationType, contractId: String, contractName: String, before: Any?, after: Any?, audit: AuditRequest): Long {
@@ -125,6 +133,14 @@ class ContractStubController(
 		return ChangeResponse(after.contract, changed, listOf(logId))
 	}
 
+	@Operation(summary = "계약 문서 버전", description = "문서 행을 만든 순서대로. 삭제·숨김 포함. 파일 이름만 담고 내용은 담지 않는다.")
+	@GetMapping("/{id}/document-versions")
+	fun documentVersions(@PathVariable schemaName: String, @PathVariable id: String): ListResponse<DocumentVersionResponse> {
+		requireBizCompany(schemaName)
+		val items = documentReader.versions(schemaName, id) ?: throw BusinessException(CommonErrorCode.NOT_FOUND, "계약을 찾을 수 없습니다.")
+		return ListResponse(items, items.size.toLong())
+	}
+
 	@Operation(summary = "계약 참여 유저 정보", description = "참여일 오름차순.")
 	@GetMapping("/{id}/members")
 	fun members(
@@ -183,7 +199,7 @@ class ContractStubController(
 		return workflowReader.workflow(schemaName, id) ?: throw BusinessException(CommonErrorCode.NOT_FOUND, "계약을 찾을 수 없습니다.")
 	}
 
-	@Operation(summary = "계약 workflow 수정", description = "name, rev 는 수정 불가.")
+	@Operation(summary = "계약 workflow 수정", description = "이 계약에만 반영한다. 필요하면 계약 전용 rev_num 을 만들고 원래 최신 버전을 다시 복사해 새 계약에는 영향이 없게 한다. workflow_id 는 바꾸지 않는다.")
 	@PatchMapping("/{id}/workflow")
 	fun updateWorkflow(
 		@PathVariable schemaName: String,
@@ -193,10 +209,10 @@ class ContractStubController(
 		requireBizCompany(schemaName)
 		val contract = reader.detail(schemaName, id) ?: notFoundContract()
 		val before = workflowReader.workflow(schemaName, id) ?: notFoundContract()
-		val changed = writer.updateWorkflow(schemaName, id, request) ?: notFoundContract()
+		val result = writer.updateWorkflow(schemaName, id, request) ?: notFoundContract()
 		val after = workflowReader.workflow(schemaName, id) ?: notFoundContract()
-		val logId = log(schemaName, OperationSubCategory.CONTRACT_WORKFLOW_HISTORY_EMAIL, OperationType.UPDATE, contract.contract.id, contract.contract.name, before.attrs.associate { it.label to it.value }, after.attrs.associate { it.label to it.value }, request.audit)
-		return WorkflowChangeResponse(after, changed, listOf(logId))
+		val logId = log(schemaName, OperationSubCategory.CONTRACT_WORKFLOW_HISTORY_EMAIL, OperationType.UPDATE, contract.contract.id, contract.contract.name, before.attrs.associate { it.label to it.value } + revisionValues(result, false), after.attrs.associate { it.label to it.value } + revisionValues(result, true), request.audit)
+		return WorkflowChangeResponse(after, result.changeCount, listOf(logId))
 	}
 
 	@Operation(summary = "계약 히스토리 정보", description = "액션 일시 오름차순.")

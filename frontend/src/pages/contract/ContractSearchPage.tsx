@@ -8,7 +8,7 @@ import { formatDateTime } from '../../lib/date'
 import { currentCompany } from '../../lib/selectedCompany'
 import { texts } from '../../texts'
 import { RecentContractsCard } from './RecentContractsCard'
-import { mockStatusOf } from './statusMap'
+import { statusColor } from './statusColor'
 import { deletedName, deletedRow, tableTd, tableTh } from './format'
 import { DeletedBadge, StatusDot } from './shared'
 
@@ -118,7 +118,7 @@ export function ContractSearchPage({ initialQuery = '' }: Props) {
                           </span>
                         </td>
                         <td className={cn(tableTd, 'whitespace-nowrap')}>
-                          <StatusDot status={c.status.label} tone={mockStatusOf({ code: String(c.status.code), groupCode: c.status.groupCode })} muted={c.deleted} className="gap-[7px] text-ink" />
+                          <StatusDot status={c.status.label} color={statusColor(String(c.status.code), c.status.groupCode)} muted={c.deleted} className="gap-[7px] text-ink" />
                         </td>
                         <td className={cn(tableTd, 'whitespace-nowrap tabular-nums', c.deleted ? 'text-ink-5' : 'text-ink-3')}>{c.kind}</td>
                         <td className={cn(tableTd, 'whitespace-nowrap tabular-nums', c.deleted ? 'text-ink-5' : 'text-ink-3')}>{c.creatorName}</td>

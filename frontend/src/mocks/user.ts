@@ -24,6 +24,8 @@ export type CompanyUser = {
   /** 계열사명. 없으면 빈 문자열 */
   subsidiaryName?: string
   subsidiaryId?: number | null
+  /** 소속 부서명 (부서 문자열이 비면 부서 테이블의 이름) */
+  departmentName?: string
   /** 참여 중인 문서 수 */
   docCounts: { contract: number; counsel: number; lawsuit: number }
 }

@@ -8,8 +8,8 @@ import type { ContractDetail } from '../../mocks/contract'
 import { texts } from '../../texts'
 import { makeAudit } from './audit'
 import { ContractStatusSelect } from './ContractStatusSelect'
-import { initialStatusCode } from './statusMap'
 import type { Audit } from '../../lib/apiWrite'
+import { useLanguages } from '../../hooks/useMemberOptions'
 import { contractApi } from '../../lib/contractApi'
 import type { SubsidiaryApi } from '../../lib/contractApi'
 import { currentCompany } from '../../lib/selectedCompany'
@@ -19,7 +19,7 @@ const t = texts.contract.basicEdit
 type EditKey = keyof typeof t.labels
 
 /** 변경 전/후 비교에 쓰는 표시 값 */
-function show(key: EditKey, c: ContractDetail): string {
+function show(key: EditKey, c: ContractDetail, langName: (code: string) => string): string {
   switch (key) {
     case 'createdAt':
     case 'updatedAt':
@@ -30,7 +30,7 @@ function show(key: EditKey, c: ContractDetail): string {
     case 'amount':
       return texts.contract.won(c.amount)
     case 'lang':
-      return texts.contract.lang[c.lang]
+      return langName(c.lang)
     case 'deleted':
       return t.deletedOptions[String(c.deleted) as 'true' | 'false']
     case 'summary':
@@ -55,10 +55,11 @@ type Props = {
 /** 계약 기본 정보 수정 */
 export function BasicEditModal({ contract, onClose, onSave, onGoWorkflow }: Props) {
   const [form, setForm] = useState<ContractDetail>(contract)
+  const languages = useLanguages()
   // 상태는 상태 코드로 고른다. 고른 상태의 이름은 변경 내용 표시에 쓴다
-  const [statusCode, setStatusCode] = useState(() => initialStatusCode(contract))
+  const [statusCode, setStatusCode] = useState(() => (contract.statusCode ?? ''))
   const [statusValue, setStatusValue] = useState<EnumValue | undefined>()
-  const statusChanged = statusCode !== initialStatusCode(contract)
+  const statusChanged = statusCode !== (contract.statusCode ?? '')
   const [ticket, setTicket] = useState('')
   const [reason, setReason] = useState('')
   const [openedAt] = useState(() => formatDateTime())
@@ -81,10 +82,10 @@ export function BasicEditModal({ contract, onClose, onSave, onGoWorkflow }: Prop
 
   const set = <K extends keyof ContractDetail>(key: K, value: ContractDetail[K]) => setForm((f) => ({ ...f, [key]: value }))
 
-  const shown = (k: EditKey, c: ContractDetail) => (k === 'status' && c === form && statusChanged && statusValue ? `${statusValue.label} (${statusValue.code})` : show(k, c))
+  const shown = (k: EditKey, c: ContractDetail) => (k === 'status' && c === form && statusChanged && statusValue ? `${statusValue.label} (${statusValue.code})` : show(k, c, languages.label))
   // 상태는 코드와 분류도 같이 들고 있어서 함께 되돌린다
   const resetStatus = () => {
-    setStatusCode(initialStatusCode(contract))
+    setStatusCode((contract.statusCode ?? ''))
     setStatusValue(undefined)
   }
   const resetKey = (k: EditKey) => {
@@ -165,9 +166,9 @@ export function BasicEditModal({ contract, onClose, onSave, onGoWorkflow }: Prop
         <Field label={t.fields.lang}>
           {(id) => (
             <Select id={id} value={form.lang} onChange={(e) => set('lang', e.target.value as ContractDetail['lang'])}>
-              {(Object.keys(texts.contract.lang) as ContractDetail['lang'][]).map((k) => (
-                <option key={k} value={k}>
-                  {texts.contract.lang[k]}
+              {languages.options.map((o) => (
+                <option key={o.code} value={o.code}>
+                  {o.label}
                 </option>
               ))}
             </Select>
@@ -214,16 +215,8 @@ export function BasicEditModal({ contract, onClose, onSave, onGoWorkflow }: Prop
         <Field label={t.fields.sign} readOnlyHint>
           {(id) => <TextInput id={id} readOnly value={form.signType} />}
         </Field>
-        <Field label={t.fields.grade}>
-          {(id) => (
-            <Select id={id} value={form.grade} onChange={(e) => set('grade', e.target.value)}>
-              {t.gradeOptions.map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </Select>
-          )}
+        <Field label={t.fields.grade} readOnlyHint hint={t.gradeNote}>
+          {(id) => <TextInput id={id} readOnly value={form.grade} />}
         </Field>
         <Field label={t.fields.autoRenew}>
           {(id) => (

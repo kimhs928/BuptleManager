@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { DownloadIcon, EyeIcon } from '../../components/icons'
 import { RichText, ViewModal } from '../../components/ui'
+import { useEnumLabels } from '../../hooks/useEnumLabels'
 import { cn } from '../../lib/cn'
-import { HTML_TYPE_INFO, SIGN_CLS, SIGN_METHOD_CODE } from '../../mocks/contract'
+import { useEnumSet } from '../../hooks/useEnumSet'
 import type { HistoryRow } from '../../mocks/contract'
 import { texts } from '../../texts'
 import { docButtonState } from './historyExtra'
@@ -40,9 +41,19 @@ type Props = {
 
 /** 히스토리 상세 (extra_info 에 저장된 부가 정보) */
 export function HistoryExtraModal({ row, onClose }: Props) {
+  const results = useEnumLabels('BIZ_HISTORY_RESULT')
+  const changes = useEnumLabels('BIZ_HISTORY_CHANGE')
+  const attachChanges = useEnumLabels('BIZ_HISTORY_ATTACH_CHANGE')
   const { extra } = row
-  const info = HTML_TYPE_INFO[extra.htmlType]
-  const button = docButtonState(row)
+  // 표시 유형의 설명은 비고에 "관련 액션 / 화면 모양" 으로 적혀 있다
+  const htmlType = useEnumSet('BIZ_HISTORY_HTML_TYPE').data?.values.find((v) => v.code === String(extra.htmlType))
+  const remark = htmlType?.remark ?? ''
+  const split = remark.lastIndexOf(' / ')
+  const info = { label: htmlType?.label ?? '', actions: split < 0 ? remark : remark.slice(0, split), screen: split < 0 ? '' : remark.slice(split + 3) }
+  const signCls = useEnumSet('BIZ_HISTORY_SIGN_CLS').data?.values.find((v) => v.code === String(extra.signCls))
+  const signMethods = useEnumLabels('BIZ_SIGN_METHOD')
+  const hidden = useEnumLabels('BIZ_HISTORY_COMPARE_HIDDEN').options.map((o) => o.code)
+  const button = docButtonState(row, hidden)
 
   return (
     <ViewModal wide title={t.title} description={`${row.action} · ${row.at}`} onClose={onClose}>
@@ -106,8 +117,8 @@ export function HistoryExtraModal({ row, onClose }: Props) {
                 extra.signCls !== undefined ? (
                   <span key="sc" className="inline-flex flex-wrap items-center gap-2">
                     <span className={chip}>{extra.signCls}</span>
-                    {SIGN_CLS[extra.signCls].label}
-                    <code className="font-mono text-[11px] font-normal text-ink-4">{SIGN_CLS[extra.signCls].constant}</code>
+                    {signCls?.label}
+                    <code className="font-mono text-[11px] font-normal text-ink-4">{signCls?.constName}</code>
                   </span>
                 ) : (
                   t.none
@@ -118,7 +129,7 @@ export function HistoryExtraModal({ row, onClose }: Props) {
                 extra.signMethod !== undefined ? (
                   <span key="sm" className="inline-flex flex-wrap items-center gap-2">
                     <span className={chip}>{extra.signMethod}</span>
-                    {SIGN_METHOD_CODE[extra.signMethod]}
+                    {signMethods.label(String(extra.signMethod))}
                   </span>
                 ) : (
                   t.none
@@ -137,7 +148,7 @@ export function HistoryExtraModal({ row, onClose }: Props) {
 
       {extra.result && (
         <Section title={t.result}>
-          <Rows rows={[[t.fields.result, <span key="r" className={cn(chip, extra.result === '승인' ? 'border-success-line bg-success-soft text-success-ink' : 'border-danger-line bg-danger-soft text-danger-ink')}>{extra.result}</span>]]} />
+          <Rows rows={[[t.fields.result, <span key="r" className={cn(chip, extra.result === results.label('23') ? 'border-success-line bg-success-soft text-success-ink' : 'border-danger-line bg-danger-soft text-danger-ink')}>{extra.result}</span>]]} />
         </Section>
       )}
 
@@ -158,7 +169,7 @@ export function HistoryExtraModal({ row, onClose }: Props) {
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px]">
             {extra.participants.map((p) => (
               <li key={`${p.name}-${p.change}`} className="flex items-center gap-2.5">
-                <span className={cn(chip, p.change === '추가' && 'border-success-line bg-success-soft text-success-ink', p.change === '삭제' && 'border-danger-line bg-danger-soft text-danger-ink')}>{p.change}</span>
+                <span className={cn(chip, p.change === changes.label('4') && 'border-success-line bg-success-soft text-success-ink', p.change === changes.label('5') && 'border-danger-line bg-danger-soft text-danger-ink')}>{p.change}</span>
                 <span className="font-medium">{p.name}</span>
                 <span className="text-ink-4">{p.role}</span>
               </li>
@@ -172,7 +183,7 @@ export function HistoryExtraModal({ row, onClose }: Props) {
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px]">
             {extra.attachments.map((a) => (
               <li key={`${a.name}-${a.change}`} className="flex items-center gap-2.5">
-                <span className={cn(chip, a.change === '추가' && 'border-success-line bg-success-soft text-success-ink', a.change === '삭제' && 'border-danger-line bg-danger-soft text-danger-ink')}>{a.change}</span>
+                <span className={cn(chip, a.change === attachChanges.label('8') && 'border-success-line bg-success-soft text-success-ink', a.change === attachChanges.label('9') && 'border-danger-line bg-danger-soft text-danger-ink')}>{a.change}</span>
                 <span className="break-all font-medium">{a.name}</span>
               </li>
             ))}

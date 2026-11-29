@@ -12,9 +12,11 @@ import type { Audit } from '../../lib/apiWrite'
 import type { ContractDetail, ContractEmail, ContractMember, HistoryRow, Workflow } from '../../mocks/contract'
 import { texts } from '../../texts'
 import { BasicTab } from './BasicTab'
+import { DocumentsTab } from './DocumentsTab'
+import { EmailHistory } from './EmailHistory'
 import { toContractDetail, toDocs, toEmail, toHistoryRow, toMember, toTemplate, toWorkflow } from './contractAdapter'
 import type { ContractDoc, ContractTemplate, WorkflowView } from './contractAdapter'
-import { mockStatusOf } from './statusMap'
+import { statusColor } from './statusColor'
 import { HistoryTab } from './HistoryTab'
 import { MembersTab } from './MembersTab'
 import { StatusDot } from './shared'
@@ -23,9 +25,9 @@ import { WorkflowTab } from './WorkflowTab'
 const t = texts.contract
 
 /** 기본 정보 · 참여 유저 · 워크플로우·히스토리 */
-export type ContractTab = 'basic' | 'members' | 'workflow'
+export type ContractTab = 'basic' | 'members' | 'workflow' | 'documents' | 'emails'
 
-const tabKeys: ContractTab[] = ['basic', 'members', 'workflow']
+const tabKeys: ContractTab[] = ['basic', 'members', 'workflow', 'documents', 'emails']
 
 type Props = {
   /** 보여 줄 계약 ID */
@@ -236,7 +238,7 @@ function ContractDetailView({ initial, docs, template, initialMembers, initialHi
               <span className="inline-flex items-center gap-1.5">
                 <span className="text-ink-4">{t.header.stage}</span>
                 <span className="font-medium">
-                  <StatusDot status={contract.status} tone={contract.statusCode ? mockStatusOf({ code: contract.statusCode, groupCode: contract.statusGroup ?? null }) : undefined} className="text-ink" />
+                  <StatusDot status={contract.status} color={statusColor(contract.statusCode, contract.statusGroup)} className="text-ink" />
                 </span>
               </span>
               {dot}
@@ -292,9 +294,12 @@ function ContractDetailView({ initial, docs, template, initialMembers, initialHi
               onAdd={addMember}
             />
           )}
+          {tab === 'documents' && <DocumentsTab contractId={contractId} history={history} />}
+          {tab === 'emails' && <EmailHistory emails={emails} />}
           {tab === 'workflow' && (
             <div className="flex flex-col gap-6">
               <WorkflowTab
+                contractId={contractId}
                 workflow={workflow}
                 guide={workflowView.guide}
                 users={workflowView.users}
@@ -302,8 +307,8 @@ function ContractDetailView({ initial, docs, template, initialMembers, initialHi
                 onSave={saveWorkflow}
               />
               <HistoryTab
+                contractId={contractId}
                 history={history}
-                emails={emails}
                 members={historyUsers}
                 onSaveRow={saveHistory}
               />

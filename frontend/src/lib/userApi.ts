@@ -18,6 +18,7 @@ export type UserApi = {
   migrated: boolean
   subsidiaryName: string
   subsidiaryId: number | null
+  departmentName: string
   docCounts: { contract: number; counsel: number; lawsuit: number }
 }
 

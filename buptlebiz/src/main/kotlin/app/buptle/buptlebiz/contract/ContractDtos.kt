@@ -22,23 +22,9 @@ data class ContractStatusInfo(
 	val groupName: String?,
 )
 
-/** 수정 요청에서 쓰는 단순 상태. 수정 API 를 구현할 때 상태 코드로 바꾼다. */
-enum class ContractStatus(val label: String) {
-	DRAFTING("작성중"),
-	REVIEWING("검토중"),
-	SIGNING("서명 진행중"),
-	COMPLETED("체결 완료"),
-	REJECTED("반려"),
-}
-
-enum class ContractKind(val label: String) {
-	ELECTRONIC("전자계약"),
-	DOCUMENT("문서계약"),
-}
-
-enum class ContractGrade(val label: String) {
-	NORMAL("일반(비보안)"),
-	SECURE("보안"),
+enum class ContractKind {
+	ELECTRONIC,
+	DOCUMENT,
 }
 
 // ───────────── 검색 ─────────────
@@ -73,6 +59,8 @@ data class ContractDocumentResponse(
 	val name: String,
 	@Schema(description = "FINAL(최종 문서, 첫 항목) / ATTACHMENT(첨부파일)", allowableValues = ["FINAL", "ATTACHMENT"])
 	val kind: String,
+	@Schema(description = "구분 이름 (enum BIZ_CONTRACT_DOC_KIND)")
+	val kindName: String,
 )
 
 data class ContractInfoResponse(
@@ -87,7 +75,7 @@ data class ContractInfoResponse(
 	val endDate: LocalDate?,
 	@Schema(description = "계약 금액(원), 0 이상 정수", example = "48000000")
 	val amount: Long,
-	@Schema(allowableValues = ["ko", "en", "ja"], example = "ko")
+	@Schema(allowableValues = ["ko", "en", "ja", "zh"], example = "ko")
 	val lang: String,
 	val status: ContractStatusInfo,
 	val deleted: Boolean,
@@ -98,9 +86,12 @@ data class ContractInfoResponse(
 	val migration: Boolean,
 	@Schema(description = "계약 형태. workflow 수정에서만 변경 가능")
 	val kind: ContractKind,
-	@Schema(description = "서명 방식 (수정 불가). TBD: 종이서명 코드", example = "ELECTRONIC_SIGN")
+	@Schema(description = "계약 형태 이름 (enum BIZ_DOCUMENT_CLASSIFICATION)")
+	val kindName: String,
+	@Schema(description = "서명 방식 이름. 계약에 걸린 워크플로우의 서명 방식 설정. 설정이 없으면 빈 문자열 (워크플로우에서만 변경)", example = "전자서명")
 	val signType: String,
-	val grade: ContractGrade,
+	@Schema(description = "계약 등급. 템플릿의 보안등급 '이름 (종류)' 이며 없으면 빈 문자열 (계약에서는 수정할 수 없다)")
+	val grade: String,
 	val autoRenew: Boolean,
 	val documents: List<ContractDocumentResponse>,
 	@Schema(description = "계열사 ID (contract_bcontract.subsidiary_id). 없으면 null")
@@ -161,9 +152,8 @@ data class ContractUpdateRequest(
 	val summary: String? = null,
 	@field:PositiveOrZero
 	val amount: Long? = null,
-	@Schema(allowableValues = ["ko", "en", "ja"])
+	@Schema(allowableValues = ["ko", "en", "ja", "zh"])
 	val lang: String? = null,
-	val status: ContractStatus? = null,
 	@Schema(description = "바꿀 계약 상태 코드 (enum BIZ_CONTRACT_STATUS). contract_bcontract.status_on_workflow", example = "100")
 	val statusCode: Int? = null,
 	@Schema(description = "true 로 바꾸면 deletedAt 은 서버 시각, false 로 바꾸면 null")
@@ -173,7 +163,6 @@ data class ContractUpdateRequest(
 	val createdAt: Instant? = null,
 	val updatedAt: Instant? = null,
 	val deletedAt: Instant? = null,
-	val grade: ContractGrade? = null,
 	val autoRenew: Boolean? = null,
 	@Schema(description = "바꿀 계열사 ID. 삭제되지 않은 main_bsubsidiary.id")
 	val subsidiaryId: Long? = null,
@@ -197,13 +186,13 @@ data class ContractMemberResponse(
 	val phone: String,
 	@Schema(description = "계약 내 권한(조회/서명/관리). 외부 유저는 빈 배열", example = "[\"조회\",\"서명\"]")
 	val perm: List<String>,
-	@Schema(description = "개인 서명 / 회사 서명 / -", example = "개인 서명")
+	@Schema(description = "enum BIZ_SIGN_CLASS 의 이름. 없으면 -", example = "개인서명")
 	val signMethod: String,
 	@Schema(description = "SMS 인증 / 공인인증서 / 디지털 직인 / 수기 서명 / -", example = "SMS 인증")
 	val signType: String,
 	@Schema(description = "완료 / 대기 / 거부 / -", example = "완료")
 	val signStatus: String,
-	@Schema(allowableValues = ["ko", "en", "ja"])
+	@Schema(allowableValues = ["ko", "en", "ja", "zh"])
 	val lang: String,
 	@Schema(description = "시스템 내 역할. 외부 유저는 빈 배열", example = "[\"GENERAL\"]")
 	val sysRoles: List<String>,
@@ -237,12 +226,12 @@ data class ContractMemberCreateRequest(
 	val roles: List<String>? = null,
 	@Schema(description = "내부 유저만", example = "[\"조회\"]")
 	val perm: List<String>? = null,
-	@Schema(allowableValues = ["ko", "en", "ja"])
+	@Schema(allowableValues = ["ko", "en", "ja", "zh"])
 	val lang: String = "ko",
 	val signMethod: String,
 	val signType: String,
 	@Schema(description = "기본 대기")
-	val signStatus: String = "대기",
+	val signStatus: String = "",
 	@field:Valid
 	val audit: AuditRequest,
 )
@@ -293,8 +282,6 @@ data class WorkflowUser(
 	val dept: String,
 	@Schema(example = "부서장 승인")
 	val stage: String,
-	@Schema(description = "연결된 설정 항목 key. 해당 항목이 '불필요'이면 화면에서 흐리게 표시", example = "deptApproval")
-	val optionKey: String?,
 )
 
 data class WorkflowPerson(val name: String, val dept: String)

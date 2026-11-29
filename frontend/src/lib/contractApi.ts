@@ -25,7 +25,7 @@ export type ContractInfoApi = {
   startDate: string | null
   endDate: string | null
   amount: number
-  lang: 'ko' | 'en' | 'ja'
+  lang: 'ko' | 'en' | 'ja' | 'zh'
   status: ContractStatusInfo
   deleted: boolean
   createdAt: string
@@ -33,12 +33,13 @@ export type ContractInfoApi = {
   deletedAt: string | null
   migration: boolean
   kind: 'ELECTRONIC' | 'DOCUMENT'
+  kindName: string
   signType: string
-  grade: 'NORMAL' | 'SECURE'
+  grade: string
   autoRenew: boolean
   subsidiaryId: number | null
   subsidiaryName: string
-  documents: { id: string; name: string; kind: 'FINAL' | 'ATTACHMENT' }[]
+  documents: { id: string; name: string; kind: 'FINAL' | 'ATTACHMENT'; kindName: string }[]
 }
 
 export type ContractTemplateApi = {
@@ -66,7 +67,7 @@ export type MemberApi = {
   signMethod: string
   signType: string
   signStatus: string
-  lang: 'ko' | 'en' | 'ja'
+  lang: 'ko' | 'en' | 'ja' | 'zh'
   sysRoles: string[]
   deleted: boolean
   joinedAt: string
@@ -125,7 +126,7 @@ export type WorkflowApi = {
   name: string
   rev: string
   attrs: { key: string; label: string; type: 'single' | 'multi'; options: string[]; value: string[] }[]
-  users: { role: string; name: string; email: string; dept: string; stage: string; optionKey: string | null }[]
+  users: { role: string; name: string; email: string; dept: string; stage: string }[]
   process: { name: string; substages: string[]; people: { name: string; dept: string }[] }[]
   currentStage: string
 }
@@ -146,7 +147,29 @@ async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
 
 export type SubsidiaryApi = { id: number; name: string }
 
+export type DocumentCode = { code: number; label: string }
+
+export type DocumentVersionApi = {
+  id: number
+  createdAt: string | null
+  updatedAt: string | null
+  deletedAt: string | null
+  deleted: boolean
+  hidden: boolean
+  creator: string
+  fileName: string
+  scanFileName: string
+  classification: DocumentCode | null
+  type: DocumentCode | null
+  status: DocumentCode | null
+  reviewType: DocumentCode | null
+  reviewTitle: string
+  parentId: number | null
+  group: number | null
+}
+
 export const contractApi = {
+  documentVersions: (schema: string, id: string, signal?: AbortSignal) => get<{ items: DocumentVersionApi[] }>(`${base(schema)}/${encodeURIComponent(id)}/document-versions`, signal),
   subsidiaries: (schema: string, signal?: AbortSignal) => get<{ items: SubsidiaryApi[] }>(`${base(schema)}/subsidiaries`, signal),
   workflow: (schema: string, id: string, signal?: AbortSignal) => get<WorkflowApi>(`${base(schema)}/${encodeURIComponent(id)}/workflow`, signal),
   members: (schema: string, id: string, signal?: AbortSignal) => get<{ items: MemberApi[] }>(`${base(schema)}/${encodeURIComponent(id)}/members`, signal),

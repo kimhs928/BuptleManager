@@ -1,5 +1,6 @@
 package app.buptle.buptlebiz.contract
 
+import app.buptle.buptlebiz.BizEnums
 import app.buptle.buptlebiz.db.BizDatabase
 import app.buptle.operation.enums.EnumCatalogRepository
 import java.sql.ResultSet
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Component
 class BizMemberReader(
 	private val biz: ObjectProvider<BizDatabase>,
 	private val enums: EnumCatalogRepository,
+	private val bizEnums: BizEnums,
 ) {
 
 	/** 계약(view_code)이 없으면 null */
@@ -62,14 +64,10 @@ class BizMemberReader(
 					phone = rs.getString("profile_tel")?.takeIf { it.isNotBlank() } ?: rs.getString("mobile").orEmpty(),
 					perm = if (external) emptyList() else permLabels(responsibility),
 					// 화면 기준: 방식 = 개인/회사 서명 구분, 종류 = SMS · 공인인증서 같은 서명 수단
-					signMethod = dashIfEmpty(rs.ints("sig_classification_restrict").map { SIGN_CLASS[it] ?: it.toString() }),
+					signMethod = dashIfEmpty(rs.ints("sig_classification_restrict").map { bizEnums.label("BIZ_SIGN_CLASS", it) }),
 					signType = dashIfEmpty(rs.ints("sig_method_restrict").map { methodLabels[it.toString()] ?: it.toString() }),
 					signStatus = signStatus(responsibility, signedMethod),
-					lang = when (rs.getString("language")) {
-						"en" -> "en"
-						"ja" -> "ja"
-						else -> "ko"
-					},
+					lang = rs.getString("language")?.takeIf { it.isNotBlank() } ?: "ko",
 					sysRoles = if (external) emptyList() else sysRoles(rs.getBoolean("is_admin"), rs.getBoolean("is_lawyer"), rs.getBoolean("is_viewer")),
 					deleted = rs.getBoolean("isdeleted"),
 					joinedAt = rs.instant("create_time") ?: Instant.EPOCH,
@@ -86,24 +84,23 @@ class BizMemberReader(
 	private fun labels(setCode: String): Map<String, String> = enums.findDetail(setCode)?.values?.associate { it.code to it.label }.orEmpty()
 
 	private fun permLabels(responsibility: Int): List<String> = buildList {
-		if (responsibility and RES_WATCH != 0) add("조회")
-		if (responsibility and RES_SIGN != 0) add("서명")
-		if (responsibility and RES_MASTER != 0) add("관리")
+		bizEnums.selectable("BIZ_CONTRACTOR_PERM_SELECTABLE", "BIZ_CONTRACTOR_PERMISSION").forEach { (bit, label) -> if (responsibility and bit.toInt() != 0) add(label) }
 	}
 
 	/** 서명 상태. 거부 = 서명 거절(method 6), 완료 = 서명 기록 있음, 대기 = 서명 권한이 있는데 기록 없음, 그 외 - */
 	private fun signStatus(responsibility: Int, signedMethod: Int?): String = when {
-		signedMethod == SIG_REJECT -> "거부"
-		signedMethod != null -> "완료"
-		responsibility and RES_SIGN != 0 -> "대기"
+		signedMethod == SIG_REJECT -> bizEnums.label("BIZ_SIGN_STATUS", "REJECT")
+		signedMethod != null -> bizEnums.label("BIZ_SIGN_STATUS", "DONE")
+		responsibility and RES_SIGN != 0 -> bizEnums.label("BIZ_SIGN_STATUS", "PENDING")
 		else -> "-"
 	}
 
 	private fun sysRoles(admin: Boolean, lawyer: Boolean, viewer: Boolean): List<String> = buildList {
-		if (admin) add("관리자")
-		if (lawyer) add("법무검토자")
-		if (viewer) add("조회자")
-		if (isEmpty()) add("일반")
+		val labels = bizEnums.labels("BIZ_USER_SYSTEM_ROLE")
+		if (admin) add(labels["ADMIN"] ?: "ADMIN")
+		if (lawyer) add(labels["LAWYER"] ?: "LAWYER")
+		if (viewer) add(labels["VIEWER"] ?: "VIEWER")
+		if (isEmpty()) add(labels["NORMAL"] ?: "NORMAL")
 	}
 
 	private fun dashIfEmpty(items: List<String>) = items.joinToString(", ").ifEmpty { "-" }
@@ -115,9 +112,6 @@ class BizMemberReader(
 	private companion object {
 		const val EXTERNAL_ROLE = 1
 		const val RES_SIGN = 1
-		const val RES_WATCH = 2
-		const val RES_MASTER = 4096
 		const val SIG_REJECT = 6
-		val SIGN_CLASS = mapOf(0 to "개인 서명", 1 to "회사 서명", 2 to "수기 서명")
 	}
 }

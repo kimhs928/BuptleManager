@@ -1,5 +1,6 @@
 package app.buptle.buptlebiz.contract
 
+import app.buptle.buptlebiz.BizEnums
 import app.buptle.buptlebiz.db.BizDatabase
 import app.buptle.core.api.PageResponse
 import app.buptle.operation.enums.EnumCatalogRepository
@@ -21,6 +22,7 @@ private const val CONTRACTOR_CREATOR = 0
 class BizContractReader(
 	private val biz: ObjectProvider<BizDatabase>,
 	private val enums: EnumCatalogRepository,
+	private val bizEnums: BizEnums,
 ) {
 
 	fun search(schema: String, q: String?, includeDeleted: Boolean, page: Int, size: Int): PageResponse<ContractSummaryResponse> {
@@ -53,7 +55,7 @@ class BizContractReader(
 					id = rs.getString("view_code"),
 					name = rs.getString("name").orEmpty(),
 					status = statuses.of(rs.getInt("status_on_workflow")),
-					kind = kindText(rs.getInt("classification")),
+					kind = listOf(kindName(rs.getInt("classification")), signType(jdbc, rs.getLong("id"))).filter { it.isNotEmpty() }.joinToString(" · "),
 					creatorName = rs.getString("creator_name").orEmpty(),
 					members = rs.getInt("members"),
 					createdAt = rs.instant("create_time")?.atZone(KST)?.toLocalDate() ?: LocalDate.EPOCH,
@@ -126,8 +128,9 @@ class BizContractReader(
 					deletedAt = row.deletedAt,
 					migration = row.migrated,
 					kind = if (row.classification == CLASSIFICATION_PAPER) ContractKind.DOCUMENT else ContractKind.ELECTRONIC,
-					signType = "",
-					grade = ContractGrade.NORMAL,
+					kindName = kindName(row.classification),
+					signType = signType(jdbc, row.id),
+					grade = row.templateId?.let { securityGrade(jdbc, it.toLong()) } ?: bizEnums.label("BIZ_SECURITY_GRADE_TYPE", "NONE"),
 					autoRenew = row.autoRenew,
 					documents = documents,
 					subsidiaryId = row.subsidiaryId,
@@ -157,7 +160,7 @@ class BizContractReader(
 			order by d.id desc limit 1
 			""".trimIndent(),
 			params,
-		) { rs, _ -> ContractDocumentResponse("d${rs.getLong("id")}", rs.getString("name"), "FINAL") }
+		) { rs, _ -> ContractDocumentResponse("d${rs.getLong("id")}", rs.getString("name"), "FINAL", bizEnums.label("BIZ_CONTRACT_DOC_KIND", "FINAL")) }
 		val attachments = jdbc.query(
 			"""
 			select a.id, a.name from main_battachment a
@@ -165,8 +168,41 @@ class BizContractReader(
 			order by a.id
 			""".trimIndent(),
 			params,
-		) { rs, _ -> ContractDocumentResponse("a${rs.getLong("id")}", rs.getString("name").orEmpty(), "ATTACHMENT") }
+		) { rs, _ -> ContractDocumentResponse("a${rs.getLong("id")}", rs.getString("name").orEmpty(), "ATTACHMENT", bizEnums.label("BIZ_CONTRACT_DOC_KIND", "ATTACHMENT")) }
 		return finals + attachments
+	}
+
+	/** 템플릿에 걸린 보안등급을 "이름 (종류)" 로. 보안등급이 없거나 삭제됐으면 null. 종류 이름은 enum 표(BIZ_SECURITY_GRADE_TYPE)에서 읽는다 */
+	private fun securityGrade(jdbc: org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate, templateId: Long): String? {
+		val (name, type) = jdbc.query(
+			"""
+			select coalesce(nullif(g.disp_name, ''), g.name) as name, g.type
+			from contract_btemplate t
+			join security_grades_bsecuritygrade g on g.id = t.security_grade_id
+			where t.id = :id and g.isdeleted = false
+			""".trimIndent(),
+			mapOf("id" to templateId),
+		) { rs, _ -> rs.getString("name").orEmpty() to rs.getString("type").orEmpty() }.firstOrNull() ?: return null
+		if (type.isBlank()) return name
+		val label = enums.findDetail("BIZ_SECURITY_GRADE_TYPE")?.values?.firstOrNull { it.code == type }?.label ?: type
+		return "$name ($label)"
+	}
+
+	/** 계약에 걸린 워크플로우(rev)의 서명 방식 이름. 이름은 enum 표(BIZ_WORKFLOW_ITEM 의 서명 방식)에서 읽는다 */
+	private fun signType(jdbc: org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate, contractId: Long): String {
+		val code = jdbc.query(
+			"""
+			select p.view_data ->> 'key_value' as value
+			from contract_bcontract c
+			join workflows_bworkflow_process p on p.workflow_id = c.workflow_id and p.rev_num = c.workflow_rev_num
+			where c.id = :id and p.isdeleted = false and p.classification = :classification
+			order by p.id desc
+			limit 1
+			""".trimIndent(),
+			mapOf("id" to contractId, "classification" to SIGN_PROCESS),
+		) { rs, _ -> rs.getString("value") }.firstOrNull() ?: return ""
+		val childSet = enums.findDetail("BIZ_WORKFLOW_ITEM")?.values?.firstOrNull { it.code == SIGN_PROCESS.toString() }?.childSetCode
+		return childSet?.let { set -> enums.findDetail(set)?.values?.firstOrNull { it.code == code }?.label } ?: code
 	}
 
 	private fun template(jdbc: org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate, templateId: Long): ContractTemplateResponse? =
@@ -233,18 +269,23 @@ class BizContractReader(
 
 	private fun ResultSet.instant(column: String): Instant? = getTimestamp(column)?.toInstant()
 
-	private fun kindText(classification: Int) = if (classification == CLASSIFICATION_PAPER) "문서 · 종이서명" else "전자 · 전자서명"
+	/** 계약 형태 이름 (contract_bcontract.classification) */
+	private fun kindName(classification: Int) = bizEnums.label("BIZ_DOCUMENT_CLASSIFICATION", classification)
 
 	/** Biz 의 language_type (KOR/ENG/JPN …) → API 언어 코드. 대응 값이 없으면 ko */
 	private fun langCode(type: String?) = when (type) {
 		"ENG" -> "en"
 		"JPN" -> "ja"
+		"CHA" -> "zh"
 		else -> "ko"
 	}
 
 	private fun escapeLike(s: String) = s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 	companion object {
+		/** workflows_bworkflow_process.classification 의 서명 방식 (CONT_WORK_SIGN_PROC) */
+		private const val SIGN_PROCESS = 18
+
 		const val STATUS_SET = "BIZ_CONTRACT_STATUS"
 		private const val CLASSIFICATION_PAPER = 1
 		private val KST: ZoneId = ZoneId.of("Asia/Seoul")

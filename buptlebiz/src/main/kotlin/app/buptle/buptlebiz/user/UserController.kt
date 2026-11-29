@@ -57,6 +57,8 @@ data class CompanyUserResponse(
 	val subsidiaryName: String,
 	@Schema(description = "계열사 ID (main_userprofile.subsidiary_id). 없으면 null")
 	val subsidiaryId: Long?,
+	@Schema(description = "소속 부서명. main_userprofile.department 가 비면 연결된 부서(main_bdepartment)의 이름")
+	val departmentName: String,
 )
 
 @Schema(description = "바꿀 항목만 보낸다.")

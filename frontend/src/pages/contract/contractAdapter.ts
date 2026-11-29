@@ -30,9 +30,9 @@ export function toContractDetail(api: ContractDetailApi): ContractDetail {
     updatedAt: toLocalInput(c.updatedAt),
     deletedAt: toLocalInput(c.deletedAt),
     migration: c.migration,
-    kind: c.kind === 'DOCUMENT' ? '문서계약' : '전자계약',
+    kind: c.kindName,
     signType: c.signType || '-',
-    grade: c.grade === 'SECURE' ? '보안' : '일반(비보안)',
+    grade: c.grade,
     autoRenew: c.autoRenew,
     subsidiaryId: c.subsidiaryId,
     subsidiaryName: c.subsidiaryName,
@@ -42,7 +42,7 @@ export function toContractDetail(api: ContractDetailApi): ContractDetail {
 export type ContractDoc = { id: string; name: string; kind: string }
 
 export function toDocs(api: ContractDetailApi): ContractDoc[] {
-  return api.contract.documents.map((d) => ({ id: d.id, name: d.name, kind: d.kind === 'FINAL' ? '최종 문서' : '첨부파일' }))
+  return api.contract.documents.map((d) => ({ id: d.id, name: d.name, kind: d.kindName }))
 }
 
 export type ContractTemplate = {
@@ -107,10 +107,6 @@ type AttrSlot = {
   key: string
   /** 값이 없어도 자리를 보여 줄 때 쓰는 이름 */
   blankLabel?: string
-  /** 값이 없을 때 대신 보여 줄 값 (없으면 빈 값) */
-  blankValue?: string
-  /** 값이 없을 때 선택지 */
-  blankOptions?: string[]
 }
 
 /**
@@ -121,7 +117,7 @@ const ATTR_SLOTS: AttrSlot[] = [
   // 일반 설정
   { key: 'contents_type' }, { key: 'sign_type' }, { key: 'grade', blankLabel: '보안등급 설정' }, { key: 'is_multiple_receivers' }, { key: 'receive_contract' },
   // 초안
-  { key: 'dept_confirm' }, { key: 'dept_edit_allow', blankLabel: '부서장 수정 권한', blankValue: '미허용', blankOptions: ['허용', '미허용'] }, { key: 'template_edit' }, { key: 'con_attach' },
+  { key: 'dept_confirm' }, { key: 'dept_edit_allow', blankLabel: '부서장 수정 권한' }, { key: 'template_edit' }, { key: 'con_attach' },
   // 법무팀 검토
   { key: 'legal_term' }, { key: 'legal_review' },
   // 최종승인
@@ -134,10 +130,10 @@ const ATTR_SLOTS: AttrSlot[] = [
 export function orderedAttrs(attrs: Workflow['attrs']): Workflow['attrs'] {
   const byKey = new Map(attrs.map((a) => [a.key, a]))
   const used = new Set(ATTR_SLOTS.map((s) => s.key))
-  const ordered = ATTR_SLOTS.flatMap(({ key, blankLabel, blankValue = '', blankOptions = [] }) => {
+  const ordered = ATTR_SLOTS.flatMap(({ key, blankLabel }) => {
     const found = byKey.get(key)
     if (found) return [found]
-    return blankLabel ? [{ key, label: blankLabel, type: 'single' as const, options: blankOptions, value: [blankValue] }] : []
+    return blankLabel ? [{ key, label: blankLabel, type: 'single' as const, options: [], value: [''] }] : []
   })
   return [...ordered, ...attrs.filter((a) => !used.has(a.key))]
 }
@@ -148,6 +144,6 @@ export function toWorkflow(w: WorkflowApi): WorkflowView {
   return {
     workflow: { name: w.name, rev: w.rev, attrs: w.attrs },
     guide: w.process.map((p) => ({ name: p.name, substages: p.substages, people: p.people })),
-    users: w.users.map((u) => ({ role: u.role, name: u.name, email: u.email, dept: u.dept, stage: u.stage, opt: u.optionKey ?? undefined })),
+    users: w.users.map((u) => ({ role: u.role, name: u.name, email: u.email, dept: u.dept, stage: u.stage })),
   }
 }

@@ -1,5 +1,6 @@
 package app.buptle.buptlebiz.contract
 
+import app.buptle.buptlebiz.BizEnums
 import app.buptle.buptlebiz.db.BizWriteDatabase
 import app.buptle.core.error.BusinessException
 import app.buptle.core.error.CommonErrorCode
@@ -7,6 +8,7 @@ import app.buptle.operation.enums.EnumCatalogRepository
 import java.math.BigDecimal
 import java.sql.Timestamp
 import java.time.Instant
+import java.util.UUID
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -15,6 +17,9 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
+
+/** 워크플로우 수정 결과. newRev 가 oldRev 와 다르면 계약 전용 버전을 만든 것이고, latestRev 는 새 계약용으로 다시 만든 최신 버전 */
+data class WorkflowUpdateResult(val changeCount: Int, val oldRev: String, val newRev: String, val latestRev: String?)
 
 /**
  * Biz DB 의 계약 데이터를 고친다 (쓰기 연결 사용). Django 의 저장 로직(이력 기록, 캐시, 시그널)은 거치지 않고 컬럼 값만 바꾼다.
@@ -26,6 +31,7 @@ class BizContractWriter(
 	private val write: ObjectProvider<BizWriteDatabase>,
 	private val enums: EnumCatalogRepository,
 	private val json: ObjectMapper,
+	private val bizEnums: BizEnums,
 ) {
 
 	/** 계약 기본 정보를 고친다. 바뀐 항목 수. 계약이 없으면 null */
@@ -100,7 +106,7 @@ class BizContractWriter(
 
 		// 서명 상태는 이 화면에서 완료로 만들 수 없고, 완료된 서명을 취소(대기)하는 것만 가능하다.
 		if (r.signStatus != null) {
-			if (r.signStatus != SIGN_PENDING) throw invalid("서명 상태는 서명 취소(대기)로만 바꿀 수 있습니다.")
+			if (r.signStatus != bizEnums.label("BIZ_SIGN_STATUS", "PENDING")) throw invalid("서명 상태는 서명 취소(대기)로만 바꿀 수 있습니다.")
 			val cancelled = jdbc.update(
 				"update contract_bsignature set isdeleted = true, delete_time = now() where contractor_id = :id and isdeleted = false",
 				mapOf("id" to id),
@@ -128,7 +134,10 @@ class BizContractWriter(
 		if (!external) {
 			val user = jdbc.query(
 				"""
-				select u.id, p.department, p.tel_num from users_user u left join main_userprofile p on p.user_id = u.id
+				select u.id, coalesce(nullif(p.department, ''), dep.department_name) as department, p.tel_num
+				from users_user u
+				left join main_userprofile p on p.user_id = u.id
+				left join main_bdepartment dep on dep.id = p.legacy_department_id
 				where lower(u.email) = lower(:email) and u.is_active = true order by u.id limit 1
 				""".trimIndent(),
 				mapOf("email" to email),
@@ -188,27 +197,64 @@ class BizContractWriter(
 	}
 
 	/**
-	 * 워크플로우 설정 항목 값을 고친다(workflows_bworkflow_process.view_data.key_value). 바뀐 항목 수. 계약이 없으면 null.
-	 * 주의: 워크플로우(rev)는 여러 계약이 같이 쓰므로 같은 워크플로우를 쓰는 다른 계약의 설정도 함께 바뀐다.
+	 * 한 계약의 워크플로우 설정만 바꾼다. 같은 rev_num 을 다른 계약이 쓰거나, 그 rev_num 이 새 계약에 쓰이는 최신 버전이면
+	 * 계약 전용 rev_num 으로 복사해 거기에 반영하고, 원래 최신 버전을 한 번 더 복사해 새 계약에는 영향이 없게 한다.
+	 * 이미 이 계약만 쓰고 최신도 아닌 rev_num 이면 그 자리에서 고친다. workflow_id 는 바꾸지 않는다.
+	 * 계약이 없으면 null.
 	 */
-	fun updateWorkflow(schema: String, viewCode: String, r: WorkflowUpdateRequest): Int? = db().forTenant(schema) { jdbc ->
+	fun updateWorkflow(schema: String, viewCode: String, r: WorkflowUpdateRequest): WorkflowUpdateResult? = db().forTenant(schema) { jdbc ->
+		// 같은 계약을 동시에 고치지 않도록 계약 행을 잠근다
 		val head = jdbc.query(
-			"select workflow_id, workflow_rev_num::text as rev from contract_bcontract where view_code = :code order by isdeleted, id desc limit 1",
+			"select id, workflow_id, workflow_rev_num::text as rev from contract_bcontract where view_code = :code order by isdeleted, id desc limit 1 for update",
 			mapOf("code" to viewCode),
-		) { rs, _ -> (rs.getObject("workflow_id") as? Number)?.toLong() to rs.getString("rev") }.firstOrNull() ?: return@forTenant null
-		val (workflowId, rev) = head
+		) { rs, _ -> Triple(rs.getLong("id"), (rs.getObject("workflow_id") as? Number)?.toLong(), rs.getString("rev")) }.firstOrNull() ?: return@forTenant null
+		val (contractId, workflowId, rev) = head
 		if (workflowId == null || rev == null) throw invalid("워크플로우가 연결되지 않은 계약입니다.")
 
+		val changes = workflowChanges(jdbc, workflowId, rev, r)
+		if (changes.isEmpty()) return@forTenant WorkflowUpdateResult(0, rev, rev, null)
+
+		val latest = BizWorkflowRevision.latest(jdbc, workflowId)
+		val others = jdbc.queryForObject(
+			"select count(*) from contract_bcontract where workflow_id = :wid and workflow_rev_num::text = :rev and id <> :cid",
+			mapOf("wid" to workflowId, "rev" to rev, "cid" to contractId),
+			Int::class.java,
+		) ?: 0
+
+		if (others == 0 && rev != latest) {
+			changes.forEach { apply(jdbc, it, it.processId) }
+			return@forTenant WorkflowUpdateResult(changes.size, rev, rev, null)
+		}
+
+		// 1) 이 계약 전용 복사본을 만들고 수정값을 넣는다
+		val own = UUID.randomUUID().toString()
+		val copied = BizWorkflowRevision.copy(jdbc, workflowId, rev, own)
+		changes.forEach { apply(jdbc, it, checkNotNull(copied[it.processId])) }
+		// 2) 원래 최신 버전을 다시 복사한다. 나중에 넣어야 id 가 커져 최신이 된다
+		val renewed = latest?.let {
+			val next = UUID.randomUUID().toString()
+			BizWorkflowRevision.copy(jdbc, workflowId, it, next)
+			next
+		}
+		jdbc.update(
+			"update contract_bcontract set workflow_rev_num = cast(:rev as uuid), update_time = now() where id = :cid",
+			mapOf("rev" to own, "cid" to contractId),
+		)
+		WorkflowUpdateResult(changes.size, rev, own, renewed)
+	}
+
+	/** 요청과 지금 값이 다른 항목만 (process 행, view_data 의 키, 새 값 JSON) 으로 만든다 */
+	private fun workflowChanges(jdbc: NamedParameterJdbcTemplate, workflowId: Long, rev: String, r: WorkflowUpdateRequest): List<ProcessChange> {
 		val rows = jdbc.query(
 			"select id, classification, view_data::text as view_data from workflows_bworkflow_process where workflow_id = :wid and rev_num::text = :rev and isdeleted = false order by process_sort, id",
 			mapOf("wid" to workflowId, "rev" to rev),
 		) { rs, _ -> ProcessRow(rs.getLong("id"), rs.getInt("classification"), json.readTree(rs.getString("view_data"))) }
 		val items = enums.findDetail("BIZ_WORKFLOW_ITEM")?.values.orEmpty().associateBy { it.code }
-
-		var changed = 0
-		for (u in r.attrs) {
+		val changes = mutableListOf<ProcessChange>()
+		// 부서장 수정 권한은 같은 요청에서 바뀐 부서장 승인 값을 봐야 해서 마지막에 처리한다
+		for (u in r.attrs.sortedBy { it.key == "dept_edit_allow" }) {
 			if (u.key == "dept_edit_allow") {
-				changed += updateDeptEditAllow(jdbc, rows, u.value.firstOrNull().orEmpty())
+				deptEditAllowChange(rows, changes, u.value.firstOrNull().orEmpty())?.let { changes += it }
 				continue
 			}
 			val row = rows.firstOrNull { attrKey(it) == u.key } ?: throw invalid("워크플로우 항목을 찾을 수 없습니다: ${u.key}")
@@ -218,33 +264,30 @@ class BizContractWriter(
 			val current = row.data.get("key_value")
 			val next = if (current != null && current.isArray) json.writeValueAsString(codes.map { asOriginalType(it, current) }) else json.writeValueAsString(codes.firstOrNull() ?: "")
 			val same = if (current != null && current.isArray) current.values().map { it.asText() } == codes else (current?.asText().orEmpty() == (codes.firstOrNull() ?: ""))
-			if (same) continue
-			jdbc.update(
-				"update workflows_bworkflow_process set view_data = jsonb_set(view_data, '{key_value}', cast(:v as jsonb)) where id = :id",
-				mapOf("v" to next, "id" to row.id),
-			)
-			changed++
+			if (!same) changes += ProcessChange(row.id, "key_value", next)
 		}
-		changed
+		return changes
 	}
 
 	/** 부서장 수정 권한(부서장 승인 단계의 view_data.dept_edit_allow). Biz 와 같이 부서장 승인이 필요할 때(1, 2)만 허용으로 저장한다 */
-	private fun updateDeptEditAllow(jdbc: NamedParameterJdbcTemplate, rows: List<ProcessRow>, label: String): Int {
+	private fun deptEditAllowChange(rows: List<ProcessRow>, pending: List<ProcessChange>, label: String): ProcessChange? {
 		val row = rows.firstOrNull { it.data.get("key_name")?.asText() == "dept_confirm" } ?: throw invalid("부서장 승인 단계가 없는 워크플로우입니다.")
-		val next = when (label) {
-			"허용" -> "1"
-			"미허용" -> "0"
-			else -> throw invalid("선택할 수 없는 값입니다: dept_edit_allow = $label")
-		}
-		val approval = row.data.get("key_value")?.asText().orEmpty().trim('"')
+		val next = bizEnums.codes("BIZ_DEPT_EDIT_ALLOW")[label] ?: throw invalid("선택할 수 없는 값입니다: dept_edit_allow = $label")
+		val approval = pending.lastOrNull { it.processId == row.id && it.key == "key_value" }?.value?.trim('"') ?: row.data.get("key_value")?.asText().orEmpty().trim('"')
 		if (next == "1" && approval !in setOf("1", "2")) throw invalid("부서장 승인이 필요한 워크플로우에서만 부서장 수정 권한을 허용할 수 있습니다.")
-		if ((row.data.get("dept_edit_allow")?.asText().orEmpty().trim('"').ifEmpty { "0" }) == next) return 0
-		jdbc.update(
-			"update workflows_bworkflow_process set view_data = jsonb_set(view_data, '{dept_edit_allow}', cast(:v as jsonb)) where id = :id",
-			mapOf("v" to "\"$next\"", "id" to row.id),
-		)
-		return 1
+		if ((row.data.get("dept_edit_allow")?.asText().orEmpty().trim('"').ifEmpty { "0" }) == next) return null
+		return ProcessChange(row.id, "dept_edit_allow", "\"$next\"")
 	}
+
+	/** key 는 코드에서 정한 두 값(key_value, dept_edit_allow)만 온다 */
+	private fun apply(jdbc: NamedParameterJdbcTemplate, change: ProcessChange, processId: Long) {
+		jdbc.update(
+			"update workflows_bworkflow_process set view_data = jsonb_set(view_data, '{${change.key}}', cast(:v as jsonb)), update_time = now() where id = :id",
+			mapOf("v" to change.value, "id" to processId),
+		)
+	}
+
+	private data class ProcessChange(val processId: Long, val key: String, val value: String)
 
 	private fun attrKey(r: ProcessRow): String {
 		val name = r.data.get("key_name")?.asText().orEmpty()
@@ -263,7 +306,7 @@ class BizContractWriter(
 	}
 
 	private fun signClassCodes(text: String): List<Int> =
-		split(text).map { SIGN_CLASS_LABELS[it] ?: throw invalid("알 수 없는 서명 방식입니다: $it") }
+		bizEnums.codes("BIZ_SIGN_CLASS").let { byLabel -> split(text).map { (byLabel[it] ?: throw invalid("알 수 없는 서명 방식입니다: $it")).toInt() } }
 
 	private fun signMethodCodes(text: String): List<Int> {
 		val byLabel = enums.findDetail("BIZ_SIGN_METHOD")?.values.orEmpty().associate { it.label to it.code }
@@ -275,11 +318,11 @@ class BizContractWriter(
 
 	/** 권한 이름 → responsibility 비트마스크(2 조회, 1 서명, 4096 관리). 이 화면이 다루지 않는 비트는 그대로 둔다 */
 	private fun responsibility(perm: List<String>, current: Int): Int {
-		val managed = RES_WATCH or RES_SIGN or RES_MASTER
+		// 화면에서 고를 수 있는 권한의 비트만 다시 정하고 나머지 비트는 그대로 둔다
+		val byLabel = bizEnums.selectable("BIZ_CONTRACTOR_PERM_SELECTABLE", "BIZ_CONTRACTOR_PERMISSION").associate { (code, label) -> label to code }
+		val managed = byLabel.values.fold(0) { acc, bit -> acc or bit.toInt() }
 		var bits = current and managed.inv()
-		if ("조회" in perm) bits = bits or RES_WATCH
-		if ("서명" in perm) bits = bits or RES_SIGN
-		if ("관리" in perm || "관리자" in perm) bits = bits or RES_MASTER
+		perm.forEach { bits = bits or (byLabel[it] ?: throw invalid("알 수 없는 권한입니다: $it")).toInt() }
 		return bits
 	}
 
@@ -321,13 +364,8 @@ class BizContractWriter(
 
 	private companion object {
 		val KST: ZoneId = ZoneId.of("Asia/Seoul")
-		val LANG_TO_BIZ = mapOf("ko" to "KOR", "en" to "ENG", "ja" to "JPN")
-		val SIGN_CLASS_LABELS = mapOf("개인 서명" to 0, "회사 서명" to 1, "수기 서명" to 2)
-		const val SIGN_PENDING = "대기"
+		val LANG_TO_BIZ = mapOf("ko" to "KOR", "en" to "ENG", "ja" to "JPN", "zh" to "CHA")
 		const val EXTERNAL_ROLE_CODE = 1
-		const val RES_SIGN = 1
-		const val RES_WATCH = 2
-		const val RES_MASTER = 4096
 		val SHARED_KEYS = setOf("user_confirm")
 	}
 }

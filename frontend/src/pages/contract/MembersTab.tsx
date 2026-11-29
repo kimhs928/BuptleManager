@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ChevronRightIcon, EditIcon, PlusIcon } from '../../components/icons'
 import { Button, SegmentedControl } from '../../components/ui'
+import { useLanguages } from '../../hooks/useMemberOptions'
 import { cn } from '../../lib/cn'
 import type { ContractMember, MemberKind } from '../../mocks/contract'
 import { texts } from '../../texts'
@@ -24,6 +25,7 @@ function Cell({ label, children, className }: { label: string; children: ReactNo
 }
 
 function MemberCard({ m, onEdit }: { m: ContractMember; onEdit: () => void }) {
+  const languages = useLanguages()
   const internal = m.kind === 'internal'
   return (
     <li className={cn('flex min-w-0 flex-col gap-3.5 rounded-card px-5 py-[18px]', m.deleted
@@ -92,7 +94,7 @@ function MemberCard({ m, onEdit }: { m: ContractMember; onEdit: () => void }) {
           <Cell label={t.cells.phone}>
             <span className="whitespace-nowrap tabular-nums">{m.phone}</span>
           </Cell>
-          <Cell label={t.cells.lang}>{texts.contract.lang[m.lang]}</Cell>
+          <Cell label={t.cells.lang}>{languages.label(m.lang)}</Cell>
           <Cell label={t.cells.sysRoles}>
             {internal && m.sysRoles.length > 0 ? (
               <span className="flex flex-wrap gap-1.5">

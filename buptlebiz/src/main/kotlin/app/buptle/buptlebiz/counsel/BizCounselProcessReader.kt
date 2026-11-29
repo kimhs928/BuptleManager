@@ -1,5 +1,6 @@
 package app.buptle.buptlebiz.counsel
 
+import app.buptle.buptlebiz.BizEnums
 import app.buptle.buptlebiz.db.BizDatabase
 import app.buptle.operation.enums.EnumCatalogRepository
 import java.sql.ResultSet
@@ -20,6 +21,7 @@ class BizCounselProcessReader(
 	private val enums: EnumCatalogRepository,
 	private val reader: BizCounselReader,
 	private val json: ObjectMapper,
+	private val bizEnums: BizEnums,
 ) {
 
 	/** 자문이 없으면 null */
@@ -38,12 +40,15 @@ class BizCounselProcessReader(
 			)
 		}.first()
 
+		fun pair(set: String) = bizEnums.label(set, "1") to bizEnums.label(set, "0")
+		val need = pair("BIZ_WF_NEED_YN")
+		val use = pair("BIZ_USE_YN")
 		val attrs = listOf(
-			attr("deptApproval", "부서장 승인", cfg.dept, NEED),
-			attr("finalApproval", "최종 승인", cfg.final, NEED),
-			attr("circulation", "회람", cfg.circulation, NEED),
-			attr("queReply", "질문 댓글", cfg.queReply, USE),
-			attr("ansReply", "답변 댓글", cfg.ansReply, USE),
+			attr("deptApproval", "부서장 승인", cfg.dept, need),
+			attr("finalApproval", "최종 승인", cfg.final, need),
+			attr("circulation", "회람", cfg.circulation, need),
+			attr("queReply", "질문 댓글", cfg.queReply, use),
+			attr("ansReply", "답변 댓글", cfg.ansReply, use),
 		)
 
 		val roleLabels = reader.labels(BizCounselReader.ROLE_SET)
@@ -221,8 +226,6 @@ class BizCounselProcessReader(
 			"REQUESTED" to setOf("CREATE"),
 			"ANSWERED" to setOf("ANSWER_REVIEWER", "EDIT_ANSWER"),
 		)
-		val NEED = "필요" to "불필요"
-		val USE = "사용" to "미사용"
 		val ADDRESS = Regex("(.*)<([^>]*)>")
 
 		/** 단계 → 거기서 일하는 사람의 출처 */

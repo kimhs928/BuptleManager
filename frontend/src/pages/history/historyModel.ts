@@ -69,13 +69,12 @@ const BOOL_TEXT: Record<string, Record<string, [string, string]>> = {
   USER_INFO: { active: ['활성화', '비활성화'], migrated: ['Y', 'N'] },
 }
 
-const LANG: Record<string, string> = c.lang
 const KIND: Record<string, string> = { internal: '내부', external: '외부', ELECTRONIC: '전자계약', DOCUMENT: '문서계약', NORMAL: '일반(비보안)', SECURE: '보안' }
 
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
 
 /** 서버가 남긴 값을 화면에 보일 글자로 바꾼다 */
-function formatValue(code: string, key: string, v: unknown): string {
+function formatValue(code: string, key: string, v: unknown, langName: (code: string) => string): string {
   if (v === null || v === undefined || v === '') return HISTORY_EMPTY
   if (typeof v === 'boolean') {
     const [yes, no] = BOOL_TEXT[code]?.[key] ?? ['Y', 'N']
@@ -84,10 +83,10 @@ function formatValue(code: string, key: string, v: unknown): string {
   if (typeof v === 'number') return key === 'amount' ? v.toLocaleString('ko-KR') : String(v)
   if (typeof v === 'string') {
     if (ISO_TIME.test(v)) return formatDateTimeSec(new Date(v))
-    if (key === 'lang') return LANG[v] ?? v
+    if (key === 'lang') return langName(v)
     return KIND[v] ?? v
   }
-  if (Array.isArray(v)) return v.length === 0 ? HISTORY_EMPTY : v.map((x) => formatValue(code, key, x)).join(', ')
+  if (Array.isArray(v)) return v.length === 0 ? HISTORY_EMPTY : v.map((x) => formatValue(code, key, x, langName)).join(', ')
   if (typeof v === 'object') {
     const o = v as Record<string, unknown>
     // 상태처럼 {code, label} 로 오는 값은 이름만 보여 준다
@@ -106,13 +105,13 @@ function kindOf(before: string, after: string): HistoryDiffKind {
 const DOC_CATEGORIES = new Set(['CONTRACT', 'COUNSEL', 'LAWSUIT'])
 
 /** 서버 응답을 화면이 쓰는 처리 내역으로 바꾼다 */
-export function toHistoryRecord(a: HistoryApi): HistoryRecord {
+export function toHistoryRecord(a: HistoryApi, langName: (code: string) => string = (v) => v): HistoryRecord {
   const code = a.category2?.code ?? ''
   const label = (k: string) => LABELS[code]?.[k] ?? k
   const keys = [...new Set([...Object.keys(a.before ?? {}), ...Object.keys(a.after ?? {})])]
   const diffs: HistoryDiff[] = keys.map((k) => {
-    const before = formatValue(code, k, a.before?.[k])
-    const after = formatValue(code, k, a.after?.[k])
+    const before = formatValue(code, k, a.before?.[k], langName)
+    const after = formatValue(code, k, a.after?.[k], langName)
     return { label: label(k), before, after, kind: kindOf(before, after) }
   })
   const first = diffs[0]
