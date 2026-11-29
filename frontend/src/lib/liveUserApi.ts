@@ -10,7 +10,7 @@ export type LiveUserApi = {
   loginAt: string
 }
 
-export type LiveUsersApi = { refreshedAt: string; items: LiveUserApi[]; total: number }
+export type LiveUsersApi = { duplicatedSessionAllowed: boolean; refreshedAt: string; items: LiveUserApi[]; total: number }
 
 import { sendJson } from './apiWrite'
 import type { Audit } from './apiWrite'

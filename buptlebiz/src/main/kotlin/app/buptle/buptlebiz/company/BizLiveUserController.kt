@@ -46,6 +46,9 @@ class BizLiveUserController(
 	fun forceLogout(@PathVariable schemaName: String, @Valid @RequestBody request: ForceLogoutRequest): ForceLogoutResponse {
 		val company = companies.findBySchemaName(schemaName)?.takeIf { it.platform == ServicePlatform.BUPTLE_BIZ }
 			?: throw BusinessException(CommonErrorCode.NOT_FOUND, "고객사를 찾을 수 없습니다.")
+		if (reader.duplicatedSessionAllowed(schemaName)) {
+			throw BusinessException(CommonErrorCode.CONFLICT, "ENABLE_SESSION_DUPLICATED 컨피그가 적용된 고객사는 강제 로그아웃을 할 수 없습니다.")
+		}
 		val ended = writer.forceLogout(schemaName, request.sessionIds)
 		if (ended.isEmpty()) throw BusinessException(CommonErrorCode.CONFLICT, "이미 종료되었거나 없는 세션입니다. 목록을 새로 고쳐 주세요.")
 		val labels = ended.map { "${it.name.ifBlank { it.email }} (${it.email})" }

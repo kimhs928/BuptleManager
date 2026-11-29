@@ -17,6 +17,8 @@ type Props = {
   users: LiveUser[]
   loading?: boolean
   error?: boolean
+  /** 중복 로그인 허용 컨피그가 켜져 있으면 강제 로그아웃을 막는다 */
+  duplicatedSessionAllowed?: boolean
   onRefresh: () => void
   onForceLogout: (ids: string[], audit: Audit) => void | Promise<void>
 }
@@ -34,7 +36,7 @@ function UserCell({ user }: { user: LiveUser }) {
 }
 
 /** 실시간 접속 유저 탭 (선택한 세션 강제 로그아웃) */
-export function LiveUsersTab({ company, users, loading, error, onRefresh, onForceLogout }: Props) {
+export function LiveUsersTab({ company, users, loading, error, duplicatedSessionAllowed, onRefresh, onForceLogout }: Props) {
   const platform = platformLabel[company.platform]
   const [selected, setSelected] = useState<string[]>([])
   const [refreshedAt, setRefreshedAt] = useState<string>(t.justNow)
@@ -70,6 +72,11 @@ export function LiveUsersTab({ company, users, loading, error, onRefresh, onForc
 
   return (
     <section aria-labelledby="live-title" className="flex flex-col gap-1.5">
+      {duplicatedSessionAllowed && (
+        <Alert tone="warn" className="mb-2.5">
+          {t.duplicatedSession}
+        </Alert>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-3 px-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 id="live-title" className="m-0 inline-flex items-center gap-2 text-[13px] font-semibold">
@@ -87,7 +94,7 @@ export function LiveUsersTab({ company, users, loading, error, onRefresh, onForc
           <Button variant="secondary" size="sm" icon={<RefreshIcon size={14} />} onClick={() => { setRefreshedAt(formatTime()); onRefresh() }}>
             {t.refresh}
           </Button>
-          <Button variant="danger" size="sm" icon={<LogOutIcon size={14} />} disabled={selectedUsers.length === 0} onClick={openModal}>
+          <Button variant="danger" size="sm" icon={<LogOutIcon size={14} />} disabled={duplicatedSessionAllowed || selectedUsers.length === 0} onClick={openModal}>
             {selectedUsers.length > 0 ? t.forceLogoutWithCount(selectedUsers.length) : t.forceLogout}
           </Button>
         </div>

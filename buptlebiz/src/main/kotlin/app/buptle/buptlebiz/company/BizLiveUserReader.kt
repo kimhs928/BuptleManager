@@ -43,7 +43,29 @@ class BizLiveUserReader(
 				)
 			}
 		}
-		return LiveUsersResponse(refreshedAt = Instant.now(), items = items, total = items.size.toLong())
+		return LiveUsersResponse(duplicatedSessionAllowed = duplicatedSessionAllowed(schema), refreshedAt = Instant.now(), items = items, total = items.size.toLong())
+	}
+
+	/**
+	 * 고객사 MODULES 컨피그에 ENABLE_SESSION_DUPLICATED 가 있는지. 켜져 있으면 Biz 는 login_info.active 를 확인하지 않는다.
+	 * Biz 와 같이 값 안에 이름이 들어 있는지로 판단한다.
+	 */
+	fun duplicatedSessionAllowed(schema: String): Boolean {
+		val db = biz.ifAvailable ?: throw IllegalStateException("Biz DB 가 연결되어 있지 않습니다 (BIZ_DB_URL).")
+		val modules = db.forTenant(schema) { jdbc ->
+			jdbc.query(
+				"""
+				select c.config_value
+				from public.companies_bsysconfig c
+				join public.companies_bcompany co on co.id = c.company_id
+				where co.schema_name = :schema and c.system_type = :system and c.config_name = 'MODULES'
+				order by c.id desc
+				limit 1
+				""".trimIndent(),
+				mapOf("schema" to schema, "system" to SYSTEM_TYPE),
+			) { rs, _ -> rs.getString("config_value").orEmpty() }.firstOrNull()
+		}
+		return modules?.contains(ENABLE_SESSION_DUPLICATED) == true
 	}
 
 	/** 고객사 컨피그(공용 스키마)의 SESSION_MAINTAIN_TIME. 없거나 숫자가 아니면 기본값 */
@@ -67,5 +89,6 @@ class BizLiveUserReader(
 	private companion object {
 		const val SYSTEM_TYPE = "buptleBiz"
 		const val SESSION_MAINTAIN_TIME = "SESSION_MAINTAIN_TIME"
+		const val ENABLE_SESSION_DUPLICATED = "ENABLE_SESSION_DUPLICATED"
 	}
 }

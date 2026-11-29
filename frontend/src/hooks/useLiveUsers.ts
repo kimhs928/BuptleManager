@@ -35,11 +35,11 @@ function toLiveUser(u: LiveUserApi, now: number): LiveUser {
   }
 }
 
-type State = { key: string; users: LiveUser[]; error: boolean }
+type State = { key: string; users: LiveUser[]; error: boolean; duplicated: boolean }
 
 /** 고객사의 실시간 접속 유저. Biz 고객사만 서버에서 가져오고, 그 외에는 빈 목록이다 */
 export function useLiveUsers(platform: ServicePlatform, schema: string) {
-  const [state, setState] = useState<State>({ key: '', users: [], error: false })
+  const [state, setState] = useState<State>({ key: '', users: [], error: false, duplicated: false })
   const [tick, setTick] = useState(0)
   const enabled = platform === 'BUPTLE_BIZ'
   const key = `${platform}|${schema}|${tick}`
@@ -51,16 +51,16 @@ export function useLiveUsers(platform: ServicePlatform, schema: string) {
       .list(schema, controller.signal)
       .then((data) => {
         const now = Date.now()
-        setState({ key, users: data.items.map((u) => toLiveUser(u, now)), error: false })
+        setState({ key, users: data.items.map((u) => toLiveUser(u, now)), error: false, duplicated: data.duplicatedSessionAllowed })
       })
       .catch((e: unknown) => {
         if (e instanceof DOMException && e.name === 'AbortError') return
-        setState({ key, users: [], error: true })
+        setState({ key, users: [], error: true, duplicated: false })
       })
     return () => controller.abort()
   }, [enabled, schema, key])
 
   const reload = useCallback(() => setTick((n) => n + 1), [])
   const ready = !enabled || state.key === key
-  return { users: ready ? state.users : [], loading: !ready, error: ready && state.error, reload }
+  return { users: ready ? state.users : [], loading: !ready, error: ready && state.error, duplicatedSessionAllowed: ready && state.duplicated, reload }
 }

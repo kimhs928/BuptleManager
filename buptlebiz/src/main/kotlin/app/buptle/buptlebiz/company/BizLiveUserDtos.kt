@@ -24,6 +24,8 @@ data class LiveUserResponse(
 )
 
 data class LiveUsersResponse(
+	@Schema(description = "중복 로그인 허용(ENABLE_SESSION_DUPLICATED) 여부. true 면 Biz 가 세션을 끊지 않아 강제 로그아웃을 할 수 없다")
+	val duplicatedSessionAllowed: Boolean,
 	@Schema(description = "마지막 새로 고침 시각")
 	val refreshedAt: Instant,
 	val items: List<LiveUserResponse>,

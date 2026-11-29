@@ -148,6 +148,7 @@ export const company = {
     loadFailed: '실시간 접속 유저를 불러오지 못했습니다. 서버가 켜져 있는지 확인해 주세요.',
     refresh: '새로고침',
     forceLogout: '강제 로그아웃',
+    duplicatedSession: 'ENABLE_SESSION_DUPLICATED 컨피그가 적용되어 있어 강제 로그아웃이 불가능합니다.(중복 로그인 가능)',
     forceLogoutWithCount: (n: number) => `강제 로그아웃 (${n})`,
     selectAll: '전체 선택',
     selectUser: (name: string) => `${name} 선택`,

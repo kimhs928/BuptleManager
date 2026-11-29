@@ -18,7 +18,7 @@ class CompanyController(
 ) {
 
 	@Tag(name = "메인")
-	@Operation(summary = "고객사 목록·검색", description = "스키마명 또는 고객사명 일부로 검색한다. 고객사명 순, 최대 limit 건.")
+	@Operation(summary = "고객사 목록·검색", description = "활성 고객사를 스키마명 또는 고객사명 일부로 검색한다. 고객사명 순, 최대 limit 건. 비활성 고객사는 제외한다.")
 	@GetMapping
 	fun search(
 		@RequestParam(required = false) platform: ServicePlatform?,

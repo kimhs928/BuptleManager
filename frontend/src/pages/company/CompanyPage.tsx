@@ -157,7 +157,7 @@ function CompanyView({ company, initialTab }: { company: CompanyDetail; initialT
           <div id="company-tabpanel" role="tabpanel" aria-labelledby={`company-tab-${tab}`}>
             {tab === 'basic' && <BasicInfoTab company={company} liveUserCount={users.length} configCount={configs.items.length} />}
             {tab === 'config' && <ConfigTab {...configs} />}
-            {tab === 'users' && <LiveUsersTab company={company} users={users} loading={live.loading} error={live.error} onRefresh={() => { setLoggedOut([]); live.reload() }} onForceLogout={forceLogout} />}
+            {tab === 'users' && <LiveUsersTab company={company} users={users} duplicatedSessionAllowed={live.duplicatedSessionAllowed} loading={live.loading} error={live.error} onRefresh={() => { setLoggedOut([]); live.reload() }} onForceLogout={forceLogout} />}
           </div>
     </CompanyShell>
   )

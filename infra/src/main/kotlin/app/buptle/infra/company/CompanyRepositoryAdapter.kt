@@ -21,6 +21,8 @@ class CompanyRepositoryAdapter(
 		val root = query.from(CompanyEntity::class.java)
 
 		val conditions = mutableListOf<Predicate>()
+		// 비활성(운영 DB 에서 사라진) 고객사는 목록에 보여 주지 않는다
+		conditions += cb.isTrue(root.get("active"))
 		platform?.let { conditions += cb.equal(root.get<ServicePlatform>("servicePlatform"), it) }
 		keyword?.trim()?.takeIf { it.isNotEmpty() }?.let {
 			val pattern = "%${escapeLike(it.lowercase())}%"
