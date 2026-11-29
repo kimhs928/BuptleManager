@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CheckIcon, DatabaseIcon, RefreshIcon } from '../../components/icons'
 import { CompanyShell } from '../../components/layout/CompanyShell'
 import { Alert, Button, Card } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import { formatDateTime } from '../../lib/date'
-import { MOCK_BIZ_SYNC_RUNS, MOCK_SYNC_DELAY_MS, MOCK_SYNC_RESULT } from '../../mocks/admin'
-import type { SyncRun, SyncStatus } from '../../mocks/admin'
+import { syncApi } from '../../lib/syncApi'
+import type { SyncRunApi, SyncStatus } from '../../lib/syncApi'
 import { texts } from '../../texts'
 import { EnumManager } from './EnumManager'
 
@@ -19,26 +19,49 @@ const statusTone: Record<SyncStatus, string> = {
 const thClass = 'whitespace-nowrap px-3 py-2.5 text-left text-xs font-semibold text-ink-3'
 const tdClass = 'px-3 py-3 align-middle'
 
+const at = (r: SyncRunApi) => formatDateTime(new Date(r.startedAt))
+
 /** 관리자 페이지: 운영 데이터를 수동으로 연동한다 */
 export function AdminPage() {
-  const [runs, setRuns] = useState<SyncRun[]>(MOCK_BIZ_SYNC_RUNS)
+  const [runs, setRuns] = useState<SyncRunApi[]>([])
   const [running, setRunning] = useState(false)
   // 방금 실행한 연동 결과. 새로 실행하기 전까지 보여 준다
-  const [result, setResult] = useState<SyncRun | null>(null)
+  const [result, setResult] = useState<SyncRunApi | null>(null)
+  const [error, setError] = useState('')
+  const [loaded, setLoaded] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    syncApi
+      .runs(controller.signal)
+      .then((r) => {
+        setRuns(r.items)
+        setLoaded(true)
+      })
+      .catch((e: unknown) => {
+        if (e instanceof DOMException && e.name === 'AbortError') return
+        setLoaded(true)
+        setError(t.runs.loadFailed)
+      })
+    return () => controller.abort()
+  }, [])
 
   const last = runs.find((r) => r.status === 'SUCCEEDED')
 
-  const sync = () => {
+  const sync = async () => {
     if (running) return
     setRunning(true)
     setResult(null)
-    // TODO: 서버 연동 시 POST /api/biz/sync/companies 를 호출한다
-    window.setTimeout(() => {
-      const run: SyncRun = { id: `s${Date.now()}`, at: formatDateTime(), trigger: 'manual', operator: '홍길동', status: 'SUCCEEDED', ...MOCK_SYNC_RESULT }
+    setError('')
+    try {
+      const run = await syncApi.run()
       setRuns((prev) => [run, ...prev])
       setResult(run)
+    } catch (e) {
+      setError(e instanceof Error && e.message.length > 3 ? e.message : t.sync.failed)
+    } finally {
       setRunning(false)
-    }, MOCK_SYNC_DELAY_MS)
+    }
   }
 
   return (
@@ -62,12 +85,12 @@ export function AdminPage() {
                 <h3 className="m-0 text-[15px] font-bold">{t.sync.source}</h3>
                 <p className="m-0 text-[13px] leading-normal text-ink-3">{t.sync.description}</p>
                 <span className="text-xs text-ink-4">
-                  {t.sync.lastLabel}: <span className="tabular-nums text-ink-3">{last ? last.at : t.sync.neverSynced}</span>
+                  {t.sync.lastLabel}: <span className="tabular-nums text-ink-3">{last ? at(last) : t.sync.neverSynced}</span>
                 </span>
               </div>
             </div>
             <div className="flex flex-col items-end gap-1.5">
-              <Button size="lg" loading={running} icon={<RefreshIcon size={16} />} onClick={sync} className="min-w-[200px]">
+              <Button size="lg" loading={running} icon={<RefreshIcon size={16} />} onClick={() => void sync()} className="min-w-[200px]">
                 {running ? t.sync.running : t.sync.button}
               </Button>
               <span className="text-[11.5px] text-ink-4">{t.sync.note}</span>
@@ -75,18 +98,18 @@ export function AdminPage() {
           </div>
 
           {result && (
-            <div role="status" className="flex flex-col gap-3 rounded-[10px] border border-success-line bg-success-soft px-4 py-3.5">
-              <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-success-ink">
+            <div role="status" className={cn('flex flex-col gap-3 rounded-[10px] border px-4 py-3.5', statusTone[result.status])}>
+              <span className="inline-flex items-center gap-2 text-[13px] font-semibold">
                 <span aria-hidden="true" className="inline-flex size-4 items-center justify-center rounded-full bg-current">
                   <CheckIcon size={11} strokeWidth={3} className="text-white" />
                 </span>
-                {t.sync.resultTitle} · {t.sync.done(result.at)}
+                {t.sync.resultTitle} · {result.status === 'SUCCEEDED' ? t.sync.done(at(result)) : (result.failureMessage ?? t.sync.failed)}
               </span>
-              <dl className="m-0 grid grid-cols-2 gap-2 sm:grid-cols-5">
-                {(['scanned', 'created', 'updated', 'unchanged', 'failed'] as const).map((k) => (
+              <dl className="m-0 grid grid-cols-2 gap-2 text-ink sm:grid-cols-5">
+                {(['scanned', 'created', 'updated', 'unchanged', 'configChanged'] as const).map((k) => (
                   <div key={k} className="flex flex-col gap-0.5 rounded-lg bg-surface px-3 py-2">
                     <dt className="text-xs text-ink-3">{t.sync.counts[k]}</dt>
-                    <dd className={cn('m-0 text-lg font-bold tabular-nums', k === 'failed' && result.failed > 0 && 'text-danger-ink')}>
+                    <dd className="m-0 text-lg font-bold tabular-nums">
                       {result[k]}
                       <span className="ml-0.5 text-xs font-medium text-ink-4">{t.sync.unit}</span>
                     </dd>
@@ -95,7 +118,8 @@ export function AdminPage() {
               </dl>
             </div>
           )}
-          {!running && !result && last === undefined && <Alert>{t.sync.neverSynced}</Alert>}
+          {error && <Alert>{error}</Alert>}
+          {loaded && !running && !result && !error && last === undefined && <Alert>{t.sync.neverSynced}</Alert>}
         </Card>
       </section>
 
@@ -118,13 +142,13 @@ export function AdminPage() {
               <tbody>
                 {runs.map((r) => (
                   <tr key={r.id} className="border-t border-line-soft">
-                    <td className={cn(tdClass, 'whitespace-nowrap pl-5 tabular-nums')}>{r.at}</td>
+                    <td className={cn(tdClass, 'whitespace-nowrap pl-5 tabular-nums')}>{at(r)}</td>
                     <td className={cn(tdClass, 'whitespace-nowrap text-ink-2')}>{t.runs.trigger[r.trigger]}</td>
-                    <td className={cn(tdClass, 'whitespace-nowrap text-ink-2')}>{r.operator}</td>
+                    <td className={cn(tdClass, 'whitespace-nowrap text-ink-2')}>{r.operator ?? t.runs.system}</td>
                     <td className={tdClass}>
                       <span className={cn('inline-flex items-center rounded-full border px-2 py-px text-[11.5px] font-semibold', statusTone[r.status])}>{t.runs.status[r.status]}</span>
                     </td>
-                    <td className={cn(tdClass, 'pr-5 tabular-nums text-ink-3')}>{r.status === 'FAILED' ? '-' : t.runs.summary(r.created, r.updated, r.failed)}</td>
+                    <td className={cn(tdClass, 'pr-5 tabular-nums text-ink-3')}>{r.status === 'FAILED' && r.scanned === 0 ? (r.failureMessage ?? '-') : t.runs.summary(r.created, r.updated, r.configChanged)}</td>
                   </tr>
                 ))}
                 {runs.length === 0 && (

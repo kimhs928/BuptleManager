@@ -8,10 +8,10 @@ export type HistoryFunc = string
 export type HistoryType = string
 
 /** 검색 조건의 작동 기능 선택지 (서버 OperationCategory 의 이름) */
-export const HISTORY_FUNCS: HistoryFunc[] = ['계약', '자문', '소송', '유저', '오류 리포트', '고객사 정보']
+export const HISTORY_FUNCS: HistoryFunc[] = ['계약', '자문', '소송', '유저', '오류 리포트', '고객사 정보', '연동']
 
 /** 작동 기능 이름 → 서버 OperationCategory */
-const CATEGORY_OF: Record<string, string> = { 계약: 'CONTRACT', 자문: 'COUNSEL', 소송: 'LAWSUIT', 유저: 'USER', '오류 리포트': 'ERROR_REPORT', '고객사 정보': 'COMPANY' }
+const CATEGORY_OF: Record<string, string> = { 계약: 'CONTRACT', 자문: 'COUNSEL', 소송: 'LAWSUIT', 유저: 'USER', '오류 리포트': 'ERROR_REPORT', '고객사 정보': 'COMPANY', 연동: 'SYNC' }
 
 export const categoryOf = (func: HistoryFunc) => CATEGORY_OF[func] ?? ''
 
@@ -126,7 +126,7 @@ export function toHistoryRecord(a: HistoryApi): HistoryRecord {
     user: a.actor,
     customerId: a.schemaName ?? '',
     customerName: a.companyName ?? '',
-    ticket: a.ticket ?? '',
+    ticket: a.ticket || '-',
     zendeskId: a.zendeskTicketId ?? '',
     func: a.category1.label,
     type: a.type.label,
