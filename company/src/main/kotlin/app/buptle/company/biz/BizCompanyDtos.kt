@@ -92,16 +92,18 @@ data class CompanyConfigItem(
 	val value: String?,
 	@Schema(description = "컨피그 등록 일자")
 	val appliedAt: LocalDate,
-	@Schema(description = "컨피그 등록 유저", example = "이준호")
-	val appliedBy: String,
+	@Schema(description = "컨피그 등록 유저. 동기화로 가져온 컨피그는 null", example = "이준호")
+	val appliedBy: String?,
 )
 
 data class PublicConfigItem(
 	val id: Long,
 	@Schema(example = "PUBLIC_SERVICE_NOTICE")
 	val name: String,
+	val value: String?,
+	val description: String?,
 	val appliedAt: LocalDate,
-	val appliedBy: String,
+	val appliedBy: String?,
 )
 
 data class CompanyConfigsResponse(

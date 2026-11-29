@@ -41,9 +41,10 @@ class CompanyConfigEntity(
 	@JoinColumn(name = "config_id")
 	val config: ConfigEntity,
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "applied_by", nullable = false)
-	var appliedBy: ManagementUserEntity,
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "applied_by")
+	/** 동기화로 가져온 컨피그는 null */
+	var appliedBy: ManagementUserEntity?,
 
 	@Column(name = "applied_at", nullable = false)
 	val appliedAt: Instant,

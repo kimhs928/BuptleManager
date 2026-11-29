@@ -1,6 +1,7 @@
 package app.buptle.buptlebiz.company
 
 import app.buptle.buptlebiz.db.BizDatabase
+import app.buptle.company.domain.CompanyConfigRepository
 import app.buptle.company.domain.CompanySnapshot
 import app.buptle.company.domain.CompanySyncRepository
 import app.buptle.company.domain.CompanySyncResult
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service
 class BizCompanySyncService(
 	private val biz: ObjectProvider<BizDatabase>,
 	private val repository: CompanySyncRepository,
+	private val configs: CompanyConfigRepository,
 ) {
 
 	private val log = LoggerFactory.getLogger(javaClass)
@@ -29,7 +31,20 @@ class BizCompanySyncService(
 		val snapshots = readCompanies(db)
 		val result = repository.sync(ServicePlatform.BUPTLE_BIZ, snapshots, Instant.now())
 		log.info("Biz 고객사 동기화: 전체 {}, 생성 {}, 수정 {}, 비활성 {}, 건너뜀 {}", result.total, result.created, result.updated, result.deactivated.size, result.skipped.size)
+		syncConfigs(db)
 		return result
+	}
+
+	/** 고객사 목록과 함께 컨피그도 가져온다. 컨피그를 못 읽어도 고객사 동기화 결과는 유지한다 */
+	private fun syncConfigs(db: BizDatabase) {
+		try {
+			val snapshots = BizConfigReader(db).read()
+			// 한 건도 읽지 못하면 기존 값을 지우지 않는다
+			if (snapshots.isEmpty()) return
+			log.info("Biz 컨피그 동기화: 읽음 {}, 고객사 적용 {}", snapshots.size, configs.sync(ServicePlatform.BUPTLE_BIZ, snapshots))
+		} catch (e: Exception) {
+			log.warn("Biz 컨피그 동기화에 실패했습니다: {}", e.message)
+		}
 	}
 
 	private fun readCompanies(db: BizDatabase): List<CompanySnapshot> {

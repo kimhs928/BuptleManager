@@ -30,9 +30,10 @@ class ConfigEntity(
 	@Column(name = "config_scope", nullable = false, length = 30)
 	var configScope: ConfigScope,
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "created_by", nullable = false)
-	val createdBy: ManagementUserEntity,
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "created_by")
+	/** 동기화로 가져온 컨피그는 null */
+	val createdBy: ManagementUserEntity?,
 ) : BaseTimeEntity() {
 
 	@Id
