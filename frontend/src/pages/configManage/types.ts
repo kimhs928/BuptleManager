@@ -1,4 +1,4 @@
-import type { ConfigRow, ConfigScope } from '../../mocks/companyDetail'
+import type { ConfigRow, ConfigScope } from '../../lib/configApi'
 
 /** PUBLIC까지 포함한 컨피그 타입 */
 export type ManagedScope = ConfigScope | 'PUBLIC'

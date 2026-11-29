@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRightIcon, CloseIcon, EyeIcon, InfoIcon, SearchIcon, TenantIcon, WorldIcon } from '../../components/icons'
 import { Button, Card, EmptyState } from '../../components/ui'
 import { cn } from '../../lib/cn'
-import { MOCK_CONFIG_SYNCED_AT, MOCK_CONFIGS, MOCK_PUBLIC_CONFIGS } from '../../mocks/companyDetail'
-import type { ConfigRow, ConfigScope } from '../../mocks/companyDetail'
+import type { CompanyConfigs } from '../../hooks/useCompanyConfigs'
+import type { ConfigRow, ConfigScope } from '../../lib/configApi'
 import { texts } from '../../texts'
 import { ConfigValueModal } from './ConfigValueModal'
 import type { ConfigDetail } from './ConfigValueModal'
@@ -87,8 +87,10 @@ function GroupRow({ variant, label, count }: { variant: 'public' | 'tenant'; lab
 const th = 'whitespace-nowrap px-4 py-2.5 text-left text-[11px] font-semibold tracking-wide text-ink-4'
 const td = 'px-4 py-2.5 align-middle text-[13px]'
 
-/** 컨피그 탭 (조회 전용) */
-export function ConfigTab() {
+type Props = CompanyConfigs & { loading: boolean; error: boolean }
+
+/** 컨피그 탭 (조회 전용). 값은 고객사 연동 때 가져온 것이다 */
+export function ConfigTab({ items, publicItems, syncedAt, loading, error }: Props) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('ALL')
   const [viewing, setViewing] = useState<ConfigDetail | null>(null)
@@ -99,7 +101,7 @@ export function ConfigTab() {
 
   const copyDetail = async ({ field, row }: ConfigDetail) => {
     try {
-      await navigator.clipboard.writeText(field === 'value' && 'value' in row ? row.value : row.description)
+      await navigator.clipboard.writeText((field === 'value' ? row.value : row.description) ?? '')
     } catch {
       // 클립보드 권한이 없으면 복사됨 표시를 하지 않는다
       return
@@ -110,14 +112,14 @@ export function ConfigTab() {
   }
 
   const q = query.trim().toLowerCase()
-  const tenantRows = MOCK_CONFIGS.filter((r) => filter !== 'PUBLIC' && (filter === 'ALL' || r.scope === filter) && matches(q, r.name, r.description))
-  const publicRows = MOCK_PUBLIC_CONFIGS.filter((r) => (filter === 'ALL' || filter === 'PUBLIC') && matches(q, r.name, r.description))
+  const tenantRows = items.filter((r) => filter !== 'PUBLIC' && (filter === 'ALL' || r.scope === filter) && matches(q, r.name, r.description))
+  const publicRows = publicItems.filter((r) => (filter === 'ALL' || filter === 'PUBLIC') && matches(q, r.name, r.description))
   const shown = tenantRows.length + publicRows.length
 
   const filters: { key: Filter; label: string; count: number }[] = [
-    { key: 'ALL', label: t.filterAll, count: MOCK_CONFIGS.length + MOCK_PUBLIC_CONFIGS.length },
-    ...scopes.map((s) => ({ key: s, label: t.typeLabel[s], count: MOCK_CONFIGS.filter((r) => r.scope === s).length })),
-    { key: 'PUBLIC', label: t.filterPublic, count: MOCK_PUBLIC_CONFIGS.length },
+    { key: 'ALL', label: t.filterAll, count: items.length + publicItems.length },
+    ...scopes.map((s) => ({ key: s, label: t.typeLabel[s], count: items.filter((r) => r.scope === s).length })),
+    { key: 'PUBLIC', label: t.filterPublic, count: publicItems.length },
   ]
 
   return (
@@ -135,7 +137,7 @@ export function ConfigTab() {
         <h2 id="config-title" className="m-0 text-[13px] font-semibold">
           {t.title}
         </h2>
-        <span className="text-xs text-ink-4">{t.footer(shown, MOCK_CONFIG_SYNCED_AT)}</span>
+        <span className="text-xs text-ink-4">{t.footer(shown, syncedAt)}</span>
       </div>
 
       <Card className="overflow-hidden">
@@ -208,7 +210,9 @@ export function ConfigTab() {
                       <td className={td}>
                         <code className="rounded-md bg-[#fbf1dd] px-[7px] py-0.5 font-mono text-xs text-ink">{r.name}</code>
                       </td>
-                      <td className={cn(td, 'text-[#c7c7cc]')}>{t.noValue}</td>
+                      <td className={td}>
+                        <ValueCell row={{ ...r, scope: 'STANDALONE', value: r.value ?? '' }} onView={() => setViewing({ field: 'value', row: r })} />
+                      </td>
                       <td className={cn(td, 'text-ink-2')}>
                         <DescriptionCell row={r} onView={() => setViewing({ field: 'description', row: r })} />
                       </td>
@@ -239,7 +243,13 @@ export function ConfigTab() {
               ))}
             </tbody>
           </table>
-          {shown === 0 && <EmptyState title={t.emptyTitle} description={t.emptyDescription} />}
+          {loading || error ? (
+            <p role={error ? 'alert' : 'status'} className="m-0 px-5 py-10 text-center text-[13px] text-ink-3">
+              {error ? t.error : t.loading}
+            </p>
+          ) : (
+            shown === 0 && <EmptyState title={t.emptyTitle} description={t.emptyDescription} />
+          )}
         </div>
       </Card>
       {viewing && <ConfigValueModal detail={viewing} copied={copied} onCopy={() => void copyDetail(viewing)} onClose={() => setViewing(null)} />}

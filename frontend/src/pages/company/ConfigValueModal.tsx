@@ -1,6 +1,6 @@
 import { CheckIcon, CopyIcon } from '../../components/icons'
 import { Button, ViewModal } from '../../components/ui'
-import type { ConfigRow, PublicConfigRow } from '../../mocks/companyDetail'
+import type { ConfigRow, PublicConfigRow } from '../../lib/configApi'
 import { texts } from '../../texts'
 
 const t = texts.company.config.valueView
@@ -18,7 +18,7 @@ type Props = {
 /** 컨피그 값 · 설명 전체 보기 (내용이 매우 길 수 있어 별도 창에서 확인한다) */
 export function ConfigValueModal({ detail, copied, onCopy, onClose }: Props) {
   const { field, row } = detail
-  const text = field === 'value' && 'value' in row ? row.value : row.description
+  const text = (field === 'value' ? row.value : row.description) ?? ''
   const type = 'scope' in row ? texts.company.config.typeLabel[row.scope] : 'PUBLIC'
   const rows: [string, string][] = [
     [t.fields.type, type],

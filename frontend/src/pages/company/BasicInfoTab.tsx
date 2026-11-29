@@ -3,7 +3,7 @@ import { Card, Lines, PlatformDot } from '../../components/ui'
 import { InfoIcon, LockIcon } from '../../components/icons'
 import { cn } from '../../lib/cn'
 import { platformLabel } from '../../lib/platform'
-import { MOCK_CONFIGS, MOCK_OPS, MOCK_RECENT_JOBS } from '../../mocks/companyDetail'
+import { MOCK_OPS, MOCK_RECENT_JOBS } from '../../mocks/companyDetail'
 import type { CompanyDetail } from '../../mocks/companyDetail'
 import { texts } from '../../texts'
 
@@ -26,12 +26,13 @@ function StatusDot({ className }: { className: string }) {
 type Props = {
   company: CompanyDetail
   liveUserCount: number
+  configCount: number
 }
 
 /** 기본 정보 탭 (조회 전용) */
-export function BasicInfoTab({ company, liveUserCount }: Props) {
+export function BasicInfoTab({ company, liveUserCount, configCount }: Props) {
   const ops = [
-    { label: t.ops.configs, value: `${MOCK_CONFIGS.length}${t.unit.count}` },
+    { label: t.ops.configs, value: `${configCount}${t.unit.count}` },
     { label: t.ops.online, value: `${liveUserCount}${t.unit.person}` },
     { label: t.ops.jobs, value: `${MOCK_OPS.jobs}${t.unit.job}` },
     { label: t.ops.tickets, value: `${MOCK_OPS.tickets}${t.unit.job}` },

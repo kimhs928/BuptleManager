@@ -4,11 +4,11 @@ import { CloseIcon } from '../../components/icons'
 import { useCompanyDetail } from '../../hooks/useCompanyDetail'
 import { liveUserApi } from '../../lib/liveUserApi'
 import type { Audit } from '../../lib/apiWrite'
+import { useCompanyConfigs } from '../../hooks/useCompanyConfigs'
 import { useLiveUsers } from '../../hooks/useLiveUsers'
 import { cn } from '../../lib/cn'
 import type { ServicePlatform } from '../../lib/platform'
 import { saveSelectedCompany } from '../../lib/selectedCompany'
-import { MOCK_CONFIGS } from '../../mocks/companyDetail'
 import type { CompanyDetail } from '../../mocks/companyDetail'
 import { MOCK_COMPANY_DETAIL } from '../../mocks/companyDetail'
 import { texts } from '../../texts'
@@ -54,6 +54,7 @@ function SelectedCompany({ initialTab, platform, schema }: { initialTab: Company
 function CompanyView({ company, initialTab }: { company: CompanyDetail; initialTab: CompanyTab }) {
   const [tab, setTab] = useState<CompanyTab>(initialTab)
   const live = useLiveUsers(company.platform, company.schema)
+  const configs = useCompanyConfigs(company.platform, company.schema)
   // 강제 로그아웃한 유저는 다시 불러오는 동안 목록에서 먼저 뺀다
   const [loggedOut, setLoggedOut] = useState<string[]>([])
   const users = live.users.filter((u) => !loggedOut.includes(u.id))
@@ -65,7 +66,7 @@ function CompanyView({ company, initialTab }: { company: CompanyDetail; initialT
   // 고객사를 가리키는 주소. 새로고침해도 같은 고객사가 열린다
   const base = `/company?schema=${encodeURIComponent(company.schema)}&platform=${company.platform}`
 
-  const counts: Record<CompanyTab, number | undefined> = { basic: undefined, config: MOCK_CONFIGS.length, users: users.length }
+  const counts: Record<CompanyTab, number | undefined> = { basic: undefined, config: configs.items.length, users: users.length }
 
   const changeTab = (next: CompanyTab) => {
     setTab(next)
@@ -154,8 +155,8 @@ function CompanyView({ company, initialTab }: { company: CompanyDetail; initialT
           </div>
 
           <div id="company-tabpanel" role="tabpanel" aria-labelledby={`company-tab-${tab}`}>
-            {tab === 'basic' && <BasicInfoTab company={company} liveUserCount={users.length} />}
-            {tab === 'config' && <ConfigTab />}
+            {tab === 'basic' && <BasicInfoTab company={company} liveUserCount={users.length} configCount={configs.items.length} />}
+            {tab === 'config' && <ConfigTab {...configs} />}
             {tab === 'users' && <LiveUsersTab company={company} users={users} loading={live.loading} error={live.error} onRefresh={() => { setLoggedOut([]); live.reload() }} onForceLogout={forceLogout} />}
           </div>
     </CompanyShell>

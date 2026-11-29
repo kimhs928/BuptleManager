@@ -122,6 +122,8 @@ export const company = {
     emptyTitle: '결과 없음',
     emptyDescription: '조건에 맞는 컨피그가 없습니다.',
     footer: (n: number, syncedAt: string) => `${n}개 · 마지막 동기화 (${syncedAt})`,
+    loading: '컨피그를 불러오는 중입니다.',
+    error: '컨피그를 불러오지 못했습니다.',
     goManage: '컨피그 관리로 이동',
     viewValue: '',
     viewDescription: '',

@@ -4,8 +4,7 @@ import { BuildingIcon, CloseIcon, EditIcon, EyeIcon, InfoIcon, LockIcon, PlusIco
 import { CompanyShell } from '../../components/layout/CompanyShell'
 import { Button, Card, EmptyState, Select, TextInput } from '../../components/ui'
 import { cn } from '../../lib/cn'
-import { MOCK_CONFIG_SYNCED_AT, MOCK_CONFIGS, MOCK_PUBLIC_CONFIGS } from '../../mocks/companyDetail'
-import { HISTORY_CURRENT_CUSTOMER, HISTORY_CUSTOMERS } from '../../mocks/configCustomers'
+import { HISTORY_CURRENT_CUSTOMER, HISTORY_CUSTOMERS, MOCK_CONFIG_SYNCED_AT, MOCK_CONFIGS, MOCK_PUBLIC_CONFIGS } from '../../mocks/configCustomers'
 import { texts } from '../../texts'
 import { ConfigValueModal } from '../company/ConfigValueModal'
 import { CustomerPicker } from '../history/CustomerPicker'
@@ -112,7 +111,7 @@ export function ConfigManagePage({ global = false }: Props) {
 
   const copyDetail = async ({ field, row }: ConfigDetail) => {
     try {
-      await navigator.clipboard.writeText(field === 'value' && 'value' in row ? row.value : row.description)
+      await navigator.clipboard.writeText((field === 'value' ? row.value : row.description) ?? '')
     } catch {
       // 클립보드 권한이 없으면 복사됨 표시를 하지 않는다
       return
