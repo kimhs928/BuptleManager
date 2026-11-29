@@ -16,21 +16,6 @@ export type CompanyDetail = {
   address: string
 }
 
-export const MOCK_COMPANY_DETAIL: CompanyDetail = {
-  platform: 'BUPTLE_BIZ',
-  name: '에이스테크놀로지(주)',
-  schema: 'acetech',
-  domain: 'ace-tech.buptle.app',
-  active: true,
-  representative: '김민수',
-  businessNo: '123-45-67890',
-  phone: '02-1234-5678',
-  createdAt: '2024-03-15',
-  users: 128,
-  userLimit: 200,
-  address: '서울특별시 강남구 테헤란로 123, 에이스빌딩 12층',
-}
-
 export type LiveUser = {
   id: string
   name: string

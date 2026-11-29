@@ -1,5 +1,4 @@
 import type { ServicePlatform } from './platform'
-import { MOCK_COMPANY_DETAIL } from '../mocks/companyDetail'
 
 export type SelectedCompany = { platform: ServicePlatform; schema: string; name: string }
 
@@ -27,9 +26,9 @@ export function loadSelectedCompany(): SelectedCompany | null {
   }
 }
 
-/** 지금 작업 중인 고객사. 고르지 않았으면 임시 mock 고객사 */
+/** 지금 작업 중인 고객사. 고르지 않았으면 빈 값 (고객사에 속한 화면은 App 에서 먼저 막는다) */
 export function currentCompany(): SelectedCompany {
-  return loadSelectedCompany() ?? { platform: MOCK_COMPANY_DETAIL.platform, schema: MOCK_COMPANY_DETAIL.schema, name: MOCK_COMPANY_DETAIL.name }
+  return loadSelectedCompany() ?? { platform: 'BUPTLE_BIZ', schema: '', name: '' }
 }
 
 /** 고객사 정보 화면 주소. 고객사를 고르지 않았으면 스키마 없는 주소 */

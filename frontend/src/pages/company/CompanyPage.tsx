@@ -10,7 +10,6 @@ import { cn } from '../../lib/cn'
 import type { ServicePlatform } from '../../lib/platform'
 import { saveSelectedCompany } from '../../lib/selectedCompany'
 import type { CompanyDetail } from '../../mocks/companyDetail'
-import { MOCK_COMPANY_DETAIL } from '../../mocks/companyDetail'
 import { texts } from '../../texts'
 import { BasicInfoTab } from './BasicInfoTab'
 import { ConfigTab } from './ConfigTab'
@@ -24,8 +23,8 @@ const tabKeys: Record<CompanyTab, string> = { basic: 'basic', config: 'config', 
 
 type Props = {
   initialTab?: CompanyTab
-  /** 선택한 고객사. 없으면 임시 mock 고객사를 보여 준다 */
-  selected?: { platform: ServicePlatform; schema: string }
+  /** 선택한 고객사 */
+  selected: { platform: ServicePlatform; schema: string }
 }
 
 function Dot({ className }: { className?: string }) {
@@ -34,7 +33,6 @@ function Dot({ className }: { className?: string }) {
 
 /** 선택한 고객사를 서버에서 가져온 뒤 고객사 정보 화면을 보여 준다 */
 export function CompanyPage({ initialTab = 'basic', selected }: Props) {
-  if (!selected) return <CompanyView company={MOCK_COMPANY_DETAIL} initialTab={initialTab} />
   return <SelectedCompany initialTab={initialTab} platform={selected.platform} schema={selected.schema} />
 }
 
@@ -61,7 +59,7 @@ function CompanyView({ company, initialTab }: { company: CompanyDetail; initialT
   const [toast, setToast] = useState('')
   // 주소로 바로 들어온 경우에도 다른 화면이 같은 고객사를 쓰도록 기억한다
   useEffect(() => {
-    if (company !== MOCK_COMPANY_DETAIL) saveSelectedCompany({ platform: company.platform, schema: company.schema, name: company.name })
+    saveSelectedCompany({ platform: company.platform, schema: company.schema, name: company.name })
   }, [company])
   // 고객사를 가리키는 주소. 새로고침해도 같은 고객사가 열린다
   const base = `/company?schema=${encodeURIComponent(company.schema)}&platform=${company.platform}`

@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { LoginRoute } from './pages/login/LoginRoute'
 import type { LoginView } from './pages/login/LoginRoute'
 import { CompanyPage } from './pages/company/CompanyPage'
+import { NoCompanyPage } from './pages/company/NoCompanyPage'
 import { ConfigManagePage } from './pages/configManage/ConfigManagePage'
 import { ContractDetailPage } from './pages/contract/ContractDetailPage'
 import type { ContractTab } from './pages/contract/ContractDetailPage'
@@ -25,7 +26,7 @@ import { UserTransferPage } from './pages/user/UserTransferPage'
 const ComponentGallery = import.meta.env.DEV ? lazy(() => import('./pages/ComponentGallery')) : null
 
 const companyTabs: CompanyTab[] = ['basic', 'config', 'users']
-const contractTabs: ContractTab[] = ['basic', 'members', 'workflow']
+const contractTabs: ContractTab[] = ['basic', 'members', 'workflow', 'documents', 'emails']
 
 const counselTabs: CounselTab[] = ['basic', 'members', 'process', 'comments']
 const lawsuitTabs: LawsuitTab[] = ['basic', 'members', 'emails']
@@ -52,13 +53,14 @@ export default function App() {
   // 고객사에 속한 화면은 주소에 선택한 고객사(schema)를 싣는다. 고객사 없이 쓰는 화면(/config/all 등)은 제외
   const companyScoped = ['contract', 'counsel', 'lawsuit', 'user', 'report'].includes(page ?? '') || (['config', 'history'].includes(page ?? '') && detail !== 'all')
   if (companyScoped) syncCompanyToUrl()
+  if (companyScoped && !loadSelectedCompany()) return <NoCompanyPage />
   if (page === 'company') {
     const tab = companyTabs.find((t) => t === params.get('tab')) ?? 'basic'
     // /company?schema=스키마명&platform=BUPTLE_BIZ. 주소에 없으면 메인에서 고른(기억한) 고객사를 쓴다
     const saved = loadSelectedCompany()
     const schema = params.get('schema') || saved?.schema
     const platform = params.has('platform') ? (params.get('platform') === 'BUPTLE_NOVA' ? 'BUPTLE_NOVA' : 'BUPTLE_BIZ') : (saved?.platform ?? 'BUPTLE_BIZ')
-    return <CompanyPage initialTab={tab} selected={schema ? { platform, schema } : undefined} />
+    return schema ? <CompanyPage initialTab={tab} selected={{ platform, schema }} /> : <NoCompanyPage />
   }
   if (page === 'contract') {
     // 계약 ID가 있으면 상세, 없으면 검색

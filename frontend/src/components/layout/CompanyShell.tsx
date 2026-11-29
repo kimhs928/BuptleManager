@@ -12,7 +12,7 @@ type Props = {
   trail: { label: string; href?: string }[]
   /** 고객사를 고르지 않고 들어온 화면. 고객사에 속한 메뉴를 감춘다 */
   noCompany?: boolean
-  /** 보여 줄 고객사. 없으면 메인에서 고른 고객사(고르지 않았으면 임시 mock 고객사) */
+  /** 보여 줄 고객사. 없으면 메인에서 고른 고객사 */
   company?: Pick<CompanyDetail, 'platform' | 'name' | 'schema'>
   children: ReactNode
 }
