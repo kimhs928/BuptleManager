@@ -5,7 +5,9 @@ import { Button } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import { MOCK_COURT_INFO } from '../../mocks/lawsuit'
 import type { LawsuitDetail } from '../../mocks/lawsuit'
-import { historyHref, historyOf } from '../../mocks/history'
+import { useHistory } from '../../hooks/useHistory'
+import { currentCompany } from '../../lib/selectedCompany'
+import { historyHref } from '../history/historyModel'
 import { texts } from '../../texts'
 import { SectionHead } from '../contract/shared'
 import { BasicEditModal } from './BasicEditModal'
@@ -39,7 +41,7 @@ export function BasicTab({ lawsuit, onSave }: Props) {
   const court = MOCK_COURT_INFO
 
   // 이 소송의 처리 내역(변경 히스토리). 전체 보기는 검색 조건이 걸린 처리 내역 히스토리 화면으로 연다
-  const changes = historyOf('소송', lawsuit.id)
+  const changes = useHistory({ platform: currentCompany().platform, schema: currentCompany().schema, category: 'LAWSUIT', targetId: lawsuit.id }).records
   const recentHistory = changes.slice(0, RECENT_LIMIT)
 
   return (

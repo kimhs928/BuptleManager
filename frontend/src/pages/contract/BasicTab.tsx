@@ -3,7 +3,9 @@ import type { ReactNode } from 'react'
 import { EditIcon, FileIcon, LockIcon } from '../../components/icons'
 import { Button, RichText } from '../../components/ui'
 import { cn } from '../../lib/cn'
-import { historyHref, historyOf } from '../../mocks/history'
+import { useHistory } from '../../hooks/useHistory'
+import { currentCompany } from '../../lib/selectedCompany'
+import { historyHref } from '../history/historyModel'
 import type { ContractDetail } from '../../mocks/contract'
 import { texts } from '../../texts'
 import { BasicEditModal } from './BasicEditModal'
@@ -67,7 +69,7 @@ export function BasicTab({ contract, docs, template: tpl, onSave, onShowWorkflow
   const [editing, setEditing] = useState(false)
 
   // 이 계약의 처리 내역(변경 히스토리). 전체 보기는 검색 조건이 걸린 처리 내역 히스토리 화면으로 연다
-  const changes = historyOf('계약', contract.id)
+  const changes = useHistory({ platform: currentCompany().platform, schema: currentCompany().schema, category: 'CONTRACT', targetId: contract.id }).records
   const recentHistory = changes.slice(0, RECENT_LIMIT)
 
   return (

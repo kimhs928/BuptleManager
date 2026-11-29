@@ -3,7 +3,7 @@ import { Alert, EditModal, Field, FieldGroup, Select, Textarea, TextInput } from
 import type { Change } from '../../components/ui'
 import { formatDateTime } from '../../lib/date'
 import { MOCK_ACCOUNT } from '../../mocks/auth'
-import type { HistoryCustomer } from '../../mocks/history'
+import type { HistoryCustomer } from '../../mocks/configCustomers'
 import { texts } from '../../texts'
 import { makeAudit } from '../contract/audit'
 import type { ManagedRow, ManagedScope } from './types'

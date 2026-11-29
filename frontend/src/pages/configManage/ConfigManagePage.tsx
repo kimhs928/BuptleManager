@@ -5,7 +5,7 @@ import { CompanyShell } from '../../components/layout/CompanyShell'
 import { Button, Card, EmptyState, Select, TextInput } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import { MOCK_CONFIG_SYNCED_AT, MOCK_CONFIGS, MOCK_PUBLIC_CONFIGS } from '../../mocks/companyDetail'
-import { HISTORY_CURRENT_CUSTOMER, HISTORY_CUSTOMERS } from '../../mocks/history'
+import { HISTORY_CURRENT_CUSTOMER, HISTORY_CUSTOMERS } from '../../mocks/configCustomers'
 import { texts } from '../../texts'
 import { ConfigValueModal } from '../company/ConfigValueModal'
 import { CustomerPicker } from '../history/CustomerPicker'
@@ -225,7 +225,7 @@ export function ConfigManagePage({ global = false }: Props) {
           >
             {global ? (
               <Labeled label={t.search.customer} htmlFor="cm-customer">
-                <CustomerPicker value={draft.customer} onPick={setField('customer')} countOf={(id) => rows.filter((r) => r.customerId === id).length} />
+                <CustomerPicker value={draft.customer} onPick={setField('customer')} customers={HISTORY_CUSTOMERS.map((c) => ({ ...c, count: rows.filter((r) => r.customerId === c.id).length }))} />
               </Labeled>
             ) : (
               <Labeled label={t.search.customer} hint={t.search.customerFixed}>
