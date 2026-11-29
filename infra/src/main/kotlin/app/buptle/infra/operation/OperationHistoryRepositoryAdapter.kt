@@ -4,6 +4,7 @@ import app.buptle.company.domain.ServicePlatform
 import app.buptle.operation.log.OperationCategory
 import app.buptle.operation.log.OperationHistoryItem
 import app.buptle.operation.log.OperationHistoryRepository
+import app.buptle.operation.log.OperationRecord
 import app.buptle.operation.log.RecentTarget
 import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Repository
@@ -45,7 +46,8 @@ class OperationHistoryRepositoryAdapter(
 			OperationHistoryItem(
 				id = checkNotNull(l.id),
 				occurredAt = l.occurredAt,
-				actorName = l.actor.name,
+				// 자동 작업은 작업 유저 자리에 개발 계정이 들어가 있어 '시스템' 으로 보여 준다
+				actorName = if (l.requestData?.get("requester") == OperationRecord.SYSTEM_REQUESTER) "시스템" else l.actor.name,
 				ticket = l.ticketNumber,
 				zendeskTicketId = l.zendeskTicketId,
 				reason = l.reason,

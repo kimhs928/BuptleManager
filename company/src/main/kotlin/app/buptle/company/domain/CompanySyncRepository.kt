@@ -21,11 +21,22 @@ data class CompanySyncResult(
 	/** 운영 DB 에서 읽은 고객사 수 */
 	val total: Int,
 	val created: Int,
+	/** 값이 하나라도 바뀐 기존 고객사 수 */
 	val updated: Int,
+	val unchanged: Int,
 	/** 운영 DB 에 없어서 비활성으로 바꾼 고객사의 스키마명 */
 	val deactivated: List<String>,
-	/** 도메인이 겹치는 등 반영하지 못한 고객사의 스키마명 */
-	val skipped: List<String>,
+	/** 새로 만들었거나 값이 바뀐 고객사 */
+	val changes: List<CompanyChange>,
+)
+
+/** 연동으로 바뀐 고객사 한 곳. 바뀐 항목(화면에 보일 이름)만 담는다 */
+data class CompanyChange(
+	val schemaName: String,
+	val name: String,
+	val created: Boolean,
+	val before: Map<String, Any?>?,
+	val after: Map<String, Any?>,
 )
 
 /** 운영 DB 의 고객사를 BuptleManager DB 의 사본(companies)에 반영한다 */

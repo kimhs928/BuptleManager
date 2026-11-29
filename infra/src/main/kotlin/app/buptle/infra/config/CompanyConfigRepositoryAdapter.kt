@@ -2,8 +2,10 @@ package app.buptle.infra.config
 
 import app.buptle.company.domain.AppliedConfig
 import app.buptle.company.domain.CompanyConfigRepository
+import app.buptle.company.domain.ConfigChange
 import app.buptle.company.domain.ConfigScope
 import app.buptle.company.domain.ConfigSnapshot
+import app.buptle.company.domain.ConfigSyncResult
 import app.buptle.company.domain.ServicePlatform
 import java.sql.ResultSet
 import java.sql.Timestamp
@@ -20,7 +22,9 @@ class CompanyConfigRepositoryAdapter(
 ) : CompanyConfigRepository {
 
 	@Transactional
-	override fun sync(platform: ServicePlatform, snapshots: List<ConfigSnapshot>): Int {
+	override fun sync(platform: ServicePlatform, snapshots: List<ConfigSnapshot>): ConfigSyncResult {
+		// 지우고 다시 넣기 전에 무엇이 바뀌는지 비교해 둔다
+		val changes = changes(platform, snapshots)
 		val now = Timestamp.from(Instant.now())
 		fun time(i: Instant?) = i?.let { Timestamp.from(it) } ?: now
 
@@ -84,7 +88,55 @@ class CompanyConfigRepositoryAdapter(
 			""".trimIndent(),
 			mapOf("publicNames" to publicNames),
 		)
-		return inserted
+		return ConfigSyncResult(inserted, changes)
+	}
+
+	/** 저장돼 있는 동기화 컨피그와 [snapshots] 의 차이 */
+	private fun changes(platform: ServicePlatform, snapshots: List<ConfigSnapshot>): List<ConfigChange> {
+		val names = jdbc.query(
+			"select schema_name, company_name from companies where service_platform = :platform",
+			mapOf("platform" to platform.name),
+		) { rs, _ -> rs.getString("schema_name") to rs.getString("company_name") }.toMap()
+
+		val old = HashMap<String?, MutableMap<String, String>>()
+		fun put(into: HashMap<String?, MutableMap<String, String>>, schema: String?, scope: String, name: String, value: String?) {
+			// MODULES, COMPONENT 는 값이 없고 있고 없고만 의미가 있다
+			val shown = when (scope) {
+				ConfigScope.MODULES.name, ConfigScope.COMPONENT.name -> "적용"
+				else -> value?.takeIf { it.isNotEmpty() }?.take(MAX_VALUE) ?: "(빈 값)"
+			}
+			into.getOrPut(schema) { LinkedHashMap() }["$scope · $name"] = shown
+		}
+		jdbc.query(
+			"""
+			select c.schema_name, g.config_scope, g.config_name, cc.config_value
+			from company_configs cc
+			join companies c on c.id = cc.company_id
+			join configs g on g.id = cc.config_id
+			where c.service_platform = :platform and cc.applied_by is null
+			""".trimIndent(),
+			mapOf("platform" to platform.name),
+		) { rs -> put(old, rs.getString("schema_name"), rs.getString("config_scope"), rs.getString("config_name"), rs.getString("config_value")) }
+		jdbc.query(
+			"select config_name, default_value from configs where config_scope = 'PUBLIC' and created_by is null",
+		) { rs -> put(old, null, ConfigScope.PUBLIC.name, rs.getString("config_name"), rs.getString("default_value")) }
+
+		val new = HashMap<String?, MutableMap<String, String>>()
+		snapshots.filter { it.schemaName == null || it.schemaName in names }
+			.forEach { put(new, it.schemaName, it.scope.name, it.name, it.value) }
+
+		return (old.keys + new.keys).distinct().mapNotNull { schema ->
+			val before = old[schema].orEmpty()
+			val after = new[schema].orEmpty()
+			val keys = (before.keys + after.keys).filter { before[it] != after[it] }.sorted()
+			if (keys.isEmpty()) return@mapNotNull null
+			ConfigChange(
+				schema,
+				schema?.let { names[it] ?: it } ?: "PUBLIC 컨피그",
+				keys.mapNotNull { k -> before[k]?.let { k to it } }.toMap(),
+				keys.mapNotNull { k -> after[k]?.let { k to it } }.toMap(),
+			)
+		}
 	}
 
 	@Transactional(readOnly = true)
@@ -122,4 +174,8 @@ class CompanyConfigRepositoryAdapter(
 		appliedAt = rs.getTimestamp("applied").toInstant(),
 		appliedBy = rs.getString("applied_by"),
 	)
+
+	private companion object {
+		const val MAX_VALUE = 2000
+	}
 }

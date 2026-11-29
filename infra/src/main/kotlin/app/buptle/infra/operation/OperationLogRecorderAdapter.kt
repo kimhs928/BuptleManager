@@ -22,7 +22,7 @@ class OperationLogRecorderAdapter(
 		val actor = em.getReference(ManagementUserEntity::class.java, currentUser.currentUser().id)
 		val log = OperationLogEntity(UUID.randomUUID(), actor, record.category1, record.type, Instant.now())
 		log.category2 = record.category2
-		log.ticketNumber = record.ticket
+		log.ticketNumber = record.ticket.ifBlank { null }
 		log.reason = record.reason
 		log.requestData = mapOf("requester" to record.requester)
 		log.resultData = mapOf("target" to record.targetId)

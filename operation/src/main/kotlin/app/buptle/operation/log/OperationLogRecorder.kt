@@ -21,6 +21,11 @@ data class OperationRecord(
 	/** 팝업에 '수정불가'로 보인 값 (항목 이름 → 값). 바뀌지 않았지만 작업 당시 상태를 남긴다 */
 	val readonly: Map<String, String>? = null,
 ) {
+	companion object {
+		/** 사람이 아니라 시스템이 자동으로 한 작업의 요청자 표시 */
+		const val SYSTEM_REQUESTER = "SYSTEM"
+	}
+
 	init {
 		require(category2.parent == category1) { "category2 $category2 는 category1 $category1 에 속하지 않습니다." }
 	}

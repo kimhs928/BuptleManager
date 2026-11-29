@@ -24,9 +24,20 @@ data class AppliedConfig(
 	val appliedBy: String?,
 )
 
+/** 연동으로 바뀐 컨피그 묶음 (고객사 하나, 또는 PUBLIC). 키는 '타입 · 컨피그명' */
+data class ConfigChange(
+	/** PUBLIC 컨피그는 null */
+	val schemaName: String?,
+	val companyName: String,
+	val before: Map<String, String>,
+	val after: Map<String, String>,
+)
+
+data class ConfigSyncResult(val applied: Int, val changes: List<ConfigChange>)
+
 interface CompanyConfigRepository {
-	/** 동기화로 가져온 컨피그를 [snapshots] 로 바꾼다. 운영관리에서 직접 등록한 컨피그는 건드리지 않는다. 저장한 적용 건수 */
-	fun sync(platform: ServicePlatform, snapshots: List<ConfigSnapshot>): Int
+	/** 동기화로 가져온 컨피그를 [snapshots] 로 바꾼다. 운영관리에서 직접 등록한 컨피그는 건드리지 않는다. 바뀐 내용을 함께 돌려준다 */
+	fun sync(platform: ServicePlatform, snapshots: List<ConfigSnapshot>): ConfigSyncResult
 
 	/** 고객사에 적용된 컨피그. 타입, 이름 순 */
 	fun findByCompany(platform: ServicePlatform, schemaName: String): List<AppliedConfig>

@@ -28,4 +28,8 @@ enum class OperationSubCategory(val parent: OperationCategory, val label: String
 
 	ERROR_REPORT_CONTRACT(OperationCategory.ERROR_REPORT, "계약 오류 리포트 추출"),
 	ERROR_REPORT_COUNSEL(OperationCategory.ERROR_REPORT, "자문 오류 리포트 추출"),
+
+	/** Biz 에서 고객사·컨피그를 가져오며 바뀐 내용 */
+	SYNC_COMPANY(OperationCategory.SYNC, "고객사"),
+	SYNC_CONFIG(OperationCategory.SYNC, "컨피그"),
 }

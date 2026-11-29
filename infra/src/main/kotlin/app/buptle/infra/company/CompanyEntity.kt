@@ -20,7 +20,7 @@ class CompanyEntity(
 	@Column(name = "schema_name", nullable = false, unique = true, length = 100)
 	val schemaName: String,
 
-	@Column(name = "domain", nullable = false, unique = true)
+	@Column(name = "domain", nullable = false)
 	var domain: String,
 
 	@Column(name = "company_name", nullable = false, length = 200)

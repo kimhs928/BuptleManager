@@ -8,4 +8,5 @@ enum class OperationCategory(val label: String) {
 	LAWSUIT("소송"),
 	USER("유저"),
 	ERROR_REPORT("오류 리포트"),
+	SYNC("연동"),
 }
