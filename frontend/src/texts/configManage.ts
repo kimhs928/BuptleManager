@@ -3,7 +3,7 @@ export const configManage = {
   breadcrumb: { page: '컨피그 관리' },
 
   title: '컨피그 관리',
-  notice: '컨피그를 등록 · 수정 · 삭제합니다. PUBLIC 컨피그는 모든 고객사에 공통으로 적용되어 여기서 수정할 수 없습니다.',
+  notice: '고객사에 적용된 컨피그를 조회합니다. 값은 고객사 연동 때 가져오며, 등록 · 수정 · 삭제는 아직 지원하지 않습니다.',
 
   /** 검색 조건 영역 */
   search: {
@@ -11,6 +11,7 @@ export const configManage = {
     customer: '고객사',
     customerFixed: '· 선택된 고객사',
     customerAll: '전체 고객사',
+    customerAllDescription: '모든 고객사에 적용된 컨피그',
     type: 'CONFIG TYPE',
     name: '컨피그명',
     namePlaceholder: '예: ENABLE_PDF_UPLOAD',
@@ -59,6 +60,9 @@ export const configManage = {
     edit: '수정',
     remove: '삭제',
     readOnly: '수정 불가',
+    loading: '컨피그를 불러오는 중입니다.',
+    error: '컨피그를 불러오지 못했습니다.',
+    more: (n: number) => `더 보기 (남은 ${n}개)`,
     emptyTitle: '결과 없음',
     emptyDescription: '조건에 맞는 컨피그가 없습니다.',
   },

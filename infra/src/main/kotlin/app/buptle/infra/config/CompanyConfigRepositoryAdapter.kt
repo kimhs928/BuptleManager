@@ -1,6 +1,7 @@
 package app.buptle.infra.config
 
 import app.buptle.company.domain.AppliedConfig
+import app.buptle.company.domain.CompanyAppliedConfig
 import app.buptle.company.domain.CompanyConfigRepository
 import app.buptle.company.domain.ConfigChange
 import app.buptle.company.domain.ConfigScope
@@ -152,6 +153,20 @@ class CompanyConfigRepositoryAdapter(
 		""".trimIndent(),
 		mapOf("schema" to schemaName, "platform" to platform.name),
 	) { rs, _ -> row(rs) }
+
+	@Transactional(readOnly = true)
+	override fun findAllApplied(platform: ServicePlatform): List<CompanyAppliedConfig> = jdbc.query(
+		"""
+		select c.schema_name, c.company_name, g.id, g.config_scope, g.config_name, cc.config_value as value, g.config_description, cc.applied_at as applied, u.user_name as applied_by
+		from company_configs cc
+		join companies c on c.id = cc.company_id
+		join configs g on g.id = cc.config_id
+		left join management_users u on u.id = cc.applied_by
+		where c.service_platform = :platform and c.is_active = true
+		order by c.company_name, c.schema_name, g.config_scope, g.config_name
+		""".trimIndent(),
+		mapOf("platform" to platform.name),
+	) { rs, _ -> CompanyAppliedConfig(rs.getString("schema_name"), rs.getString("company_name"), row(rs)) }
 
 	@Transactional(readOnly = true)
 	override fun findPublic(): List<AppliedConfig> = jdbc.query(

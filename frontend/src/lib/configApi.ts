@@ -19,7 +19,18 @@ type ItemApi = { id: number; name: string; value: string | null; description: st
 
 export type ConfigsApi = { syncedAt: string | null; items: (ItemApi & { scope: ConfigScope })[]; publicItems: ItemApi[] }
 
+export type AllConfigsApi = {
+  syncedAt: string | null
+  items: (ItemApi & { scope: ConfigScope; schemaName: string; companyName: string })[]
+  publicItems: ItemApi[]
+}
+
 export const configApi = {
+  all: async (signal?: AbortSignal): Promise<AllConfigsApi> => {
+    const res = await fetch('/api/biz/configs', { signal })
+    if (!res.ok) throw new Error(String(res.status))
+    return res.json() as Promise<AllConfigsApi>
+  },
   list: async (schema: string, signal?: AbortSignal): Promise<ConfigsApi> => {
     const res = await fetch(`/api/biz/companies/${encodeURIComponent(schema)}/configs`, { signal })
     if (!res.ok) throw new Error(String(res.status))

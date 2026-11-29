@@ -3,7 +3,7 @@ import { Alert, EditModal, Field, FieldGroup, Select, Textarea, TextInput } from
 import type { Change } from '../../components/ui'
 import { formatDateTime } from '../../lib/date'
 import { MOCK_ACCOUNT } from '../../mocks/auth'
-import type { HistoryCustomer } from '../../mocks/configCustomers'
+import type { PickerCustomer } from '../history/CustomerPicker'
 import { texts } from '../../texts'
 import { makeAudit } from '../contract/audit'
 import type { ManagedRow, ManagedScope } from './types'
@@ -23,7 +23,7 @@ type Props = {
   /** 등록할 수 있는 타입 */
   scopes: ManagedScope[]
   /** 선택할 수 있는 고객사 */
-  customers: HistoryCustomer[]
+  customers: Pick<PickerCustomer, 'id' | 'name' | 'code'>[]
   /** 고객사를 바꿀 수 없을 때(고객사를 선택한 상태) 고정할 고객사 ID */
   fixedCustomerId?: string
   /** 새로 등록할 때 미리 선택해 둘 고객사 ID */

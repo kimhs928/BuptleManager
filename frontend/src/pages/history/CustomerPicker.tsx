@@ -13,10 +13,13 @@ type PickerProps = {
   value: string
   onPick: (id: string) => void
   customers: PickerCustomer[]
+  /** '전체' 선택지의 문구. 없으면 처리 내역 화면의 문구 */
+  allLabel?: string
+  allDescription?: string
 }
 
 /** 고객사 선택 목록 (고객사를 고르지 않은 화면의 검색 조건에서 쓴다) */
-export function CustomerPicker({ value, onPick, customers }: PickerProps) {
+export function CustomerPicker({ value, onPick, customers, allLabel = t.search.customerAll, allDescription = t.search.customerAllDescription }: PickerProps) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const ref = useRef<HTMLDivElement>(null)
@@ -62,7 +65,7 @@ export function CustomerPicker({ value, onPick, customers }: PickerProps) {
         )}
       >
         <BuildingIcon size={14} className="shrink-0 text-ink-4" />
-        <span className="min-w-0 flex-1 truncate text-left">{picked ? picked.name : t.search.customerAll}</span>
+        <span className="min-w-0 flex-1 truncate text-left">{picked ? picked.name : allLabel}</span>
         <ChevronDownIcon size={13} className="shrink-0 text-ink-4" />
       </button>
       {open && (
@@ -85,7 +88,7 @@ export function CustomerPicker({ value, onPick, customers }: PickerProps) {
           <button type="button" role="option" aria-selected={value === ''} onClick={() => choose('')} className={cn(optionCls(value === ''), 'border border-line-soft')}>
             <span className="flex flex-col gap-px leading-tight">
               <span className="font-semibold">{t.search.customerAllTitle}</span>
-              <span className="text-[11px] text-ink-4">{t.search.customerAllDescription}</span>
+              <span className="text-[11px] text-ink-4">{allDescription}</span>
             </span>
           </button>
           <div className="flex max-h-[220px] flex-col gap-px overflow-y-auto">

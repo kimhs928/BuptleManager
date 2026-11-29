@@ -36,7 +36,7 @@ const loginViews: LoginView[] = ['login', 'network', 'denied']
  * 임시 진입점 (라우터 도입 전). 주소 경로로 화면을 고른다:
  * /, /?view=network, /?view=denied, /main, /main?notice, /company, /company?tab=config, /company?tab=users,
  * /contract, /contract/CT-2024-0315?tab=members, /counsel, /counsel/CN-2024-0112?tab=members, /lawsuit, /lawsuit/LT-2024-0101,
- * /config, /config?all, /history, /admin, /report, /user, /user/transfer, /gallery
+ * /config, /config/all, /history, /history/all, /admin, /admin/enum, /report, /user, /user/transfer, /gallery
  * 고객사에 속한 화면은 ?schema=스키마명&platform=BUPTLE_BIZ 를 함께 싣는다.
  */
 export default function App() {
@@ -49,8 +49,8 @@ export default function App() {
       </Suspense>
     )
   }
-  // 고객사에 속한 화면은 주소에 선택한 고객사(schema)를 싣는다. 고객사 없이 쓰는 화면(/config?all 등)은 제외
-  const companyScoped = ['contract', 'counsel', 'lawsuit', 'user', 'report'].includes(page ?? '') || (['config', 'history'].includes(page ?? '') && !params.has('all'))
+  // 고객사에 속한 화면은 주소에 선택한 고객사(schema)를 싣는다. 고객사 없이 쓰는 화면(/config/all 등)은 제외
+  const companyScoped = ['contract', 'counsel', 'lawsuit', 'user', 'report'].includes(page ?? '') || (['config', 'history'].includes(page ?? '') && detail !== 'all')
   if (companyScoped) syncCompanyToUrl()
   if (page === 'company') {
     const tab = companyTabs.find((t) => t === params.get('tab')) ?? 'basic'
@@ -84,9 +84,9 @@ export default function App() {
     }
     return <LawsuitSearchPage initialQuery={params.get('q') ?? ''} />
   }
-  if (page === 'config') return <ConfigManagePage global={params.has('all')} />
+  if (page === 'config') return <ConfigManagePage global={detail === 'all'} />
   if (page === 'history') return <HistoryPage />
-  if (page === 'admin') return <AdminPage initialTab={params.get('tab') === 'enum' ? 'enum' : 'sync'} />
+  if (page === 'admin') return <AdminPage initialTab={detail === 'enum' ? 'enum' : 'sync'} />
   if (page === 'report') return <ReportPage />
   if (page === 'user') return detail === 'transfer' ? <UserTransferPage /> : <UserListPage />
   if (page === 'main') {

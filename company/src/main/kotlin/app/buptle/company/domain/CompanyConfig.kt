@@ -35,12 +35,18 @@ data class ConfigChange(
 
 data class ConfigSyncResult(val applied: Int, val changes: List<ConfigChange>)
 
+/** 어느 고객사에 적용됐는지를 함께 담은 컨피그 */
+data class CompanyAppliedConfig(val schemaName: String, val companyName: String, val config: AppliedConfig)
+
 interface CompanyConfigRepository {
 	/** 동기화로 가져온 컨피그를 [snapshots] 로 바꾼다. 운영관리에서 직접 등록한 컨피그는 건드리지 않는다. 바뀐 내용을 함께 돌려준다 */
 	fun sync(platform: ServicePlatform, snapshots: List<ConfigSnapshot>): ConfigSyncResult
 
 	/** 고객사에 적용된 컨피그. 타입, 이름 순 */
 	fun findByCompany(platform: ServicePlatform, schemaName: String): List<AppliedConfig>
+
+	/** 활성 고객사 전체에 적용된 컨피그. 고객사명, 타입, 이름 순 */
+	fun findAllApplied(platform: ServicePlatform): List<CompanyAppliedConfig>
 
 	/** PUBLIC 컨피그. 이름 순 */
 	fun findPublic(): List<AppliedConfig>

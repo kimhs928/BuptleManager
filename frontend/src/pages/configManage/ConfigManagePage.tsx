@@ -4,7 +4,8 @@ import { BuildingIcon, CloseIcon, EditIcon, EyeIcon, InfoIcon, LockIcon, PlusIco
 import { CompanyShell } from '../../components/layout/CompanyShell'
 import { Button, Card, EmptyState, Select, TextInput } from '../../components/ui'
 import { cn } from '../../lib/cn'
-import { HISTORY_CURRENT_CUSTOMER, HISTORY_CUSTOMERS, MOCK_CONFIG_SYNCED_AT, MOCK_CONFIGS, MOCK_PUBLIC_CONFIGS } from '../../mocks/configCustomers'
+import { useManagedConfigs } from '../../hooks/useManagedConfigs'
+import { currentCompany } from '../../lib/selectedCompany'
 import { texts } from '../../texts'
 import { ConfigValueModal } from '../company/ConfigValueModal'
 import { CustomerPicker } from '../history/CustomerPicker'
@@ -14,6 +15,12 @@ import { ConfigFormModal } from './ConfigFormModal'
 import type { ManagedRow, ManagedScope } from './types'
 
 const t = texts.configManage
+
+/** 등록 · 수정 · 삭제는 저장 API 가 아직 없어 버튼을 숨긴다. 연결하면 true 로 바꾼다 */
+const EDIT_ENABLED: boolean = false
+
+/** 한 번에 그리는 테넌트 컨피그 수. 전체 고객사는 수천 건이 될 수 있다 */
+const PAGE_SIZE = 100
 
 /** 입력한 조건을 결합하는 방식. or: 하나라도 일치, and: 모두 일치 */
 type Mode = 'or' | 'and'
@@ -37,7 +44,7 @@ function Labeled({ label, hint, htmlFor, children, className }: { label: string;
 
 const TENANT_SCOPES: ManagedScope[] = ['COMPONENT', 'MODULES', 'STANDALONE']
 /** 값을 가지는 컨피그 타입 */
-const HAS_VALUE: Record<ManagedScope, boolean> = { COMPONENT: false, MODULES: false, STANDALONE: true, PUBLIC: false }
+const HAS_VALUE: Record<ManagedScope, boolean> = { COMPONENT: false, MODULES: false, STANDALONE: true, PUBLIC: true }
 
 const scopeTone: Record<ManagedScope, string> = {
   COMPONENT: 'bg-[#f0effd] text-[#4b49c8]',
@@ -51,13 +58,11 @@ const th = 'whitespace-nowrap px-4 py-2.5 text-left text-[11px] font-semibold tr
 const td = 'px-4 py-2.5 align-middle text-[13px]'
 const viewBtn = 'inline-flex h-6 shrink-0 items-center gap-1 rounded-[7px] border border-line-strong bg-surface px-2 text-[11.5px] font-medium text-ink hover:bg-hover'
 
-/** 처음에 채워 둘 컨피그. 고객사마다 일부씩 다르게 적용되어 있다고 가정한다 */
-function seedRows(): ManagedRow[] {
-  const tenant = HISTORY_CUSTOMERS.flatMap((c, i) =>
-    (c.id === HISTORY_CURRENT_CUSTOMER.id ? MOCK_CONFIGS : MOCK_CONFIGS.slice(i, i + 4 + (i % 4))).map((r) => ({ ...r, id: `${c.id}-${r.id}`, customerId: c.id })),
-  )
-  const common = MOCK_PUBLIC_CONFIGS.map((r) => ({ ...r, scope: 'PUBLIC' as const, value: '', customerId: '' }))
-  return [...common, ...tenant]
+/** 값에 스키마명이 독립된 단어로 들어 있는지 (서버의 고객사별 조회와 같은 기준) */
+function mentionsSchema(value: string, schema: string): boolean {
+  // 스키마명이 아닌 글자(공백, 쉼표, 따옴표 등)로 나눠 같은 단어가 있는지 본다
+  const target = schema.toLowerCase()
+  return value.toLowerCase().split(/[^a-z0-9_-]+/).includes(target)
 }
 
 /** 고객사를 제외한 조건을 OR(하나라도 일치) 또는 AND(모두 일치)로 결합해 판단한다 */
@@ -94,10 +99,16 @@ type Props = {
   global?: boolean
 }
 
-/** 컨피그 관리 (등록 · 수정 · 삭제) */
+/** 컨피그 관리. 지금은 조회만 한다 (값은 고객사 연동 때 가져온 것) */
 export function ConfigManagePage({ global = false }: Props) {
-  const current = HISTORY_CURRENT_CUSTOMER
-  const [rows, setRows] = useState<ManagedRow[]>(seedRows)
+  const company = currentCompany()
+  const current = { id: company.schema, name: company.name, code: company.schema }
+  const loaded = useManagedConfigs(global ? null : company)
+  // 저장 API 를 연결하기 전까지 등록 · 수정 · 삭제는 화면에서만 바뀐다 (버튼은 숨김)
+  const [localRows, setLocalRows] = useState<ManagedRow[] | null>(null)
+  const rows = localRows ?? loaded.rows
+  const setRows = (update: (prev: ManagedRow[]) => ManagedRow[]) => setLocalRows((prev) => update(prev ?? loaded.rows))
+  const [limit, setLimit] = useState(PAGE_SIZE)
   const [draft, setDraft] = useState<Condition>(blank)
   const [applied, setApplied] = useState<Condition>(blank)
   const [form, setForm] = useState<{ row?: ManagedRow } | null>(null)
@@ -121,25 +132,29 @@ export function ConfigManagePage({ global = false }: Props) {
     timer.current = window.setTimeout(() => setCopied(false), 1600)
   }
 
-  // 고객사를 선택한 상태면 그 고객사로 거르고, 선택하지 않은 상태면 모든 고객사를 보여 준다
-  const scopeCustomer = global ? applied.customer : current.id
-  const customerName = (id: string) => HISTORY_CUSTOMERS.find((c) => c.id === id)?.name ?? '-'
-  const companyLabel = (r: ManagedRow) => {
-    if (r.scope === 'PUBLIC') return t.scope.publicCompany
-    const c = HISTORY_CUSTOMERS.find((x) => x.id === r.customerId)
-    return c ? `${c.name} · ${c.code}` : '-'
-  }
+  // 고객사를 선택한 상태면 서버가 그 고객사 것만 준다. 전체 화면에서는 검색 조건의 고객사로 거른다
+  const scopeCustomer = global ? applied.customer : ''
+  const customers = [
+    ...rows
+      .reduce((m, r) => (r.customerId ? m.set(r.customerId, { id: r.customerId, name: r.customerName || r.customerId, code: r.customerId, count: (m.get(r.customerId)?.count ?? 0) + 1 }) : m), new Map<string, { id: string; name: string; code: string; count: number }>())
+      .values(),
+  ]
+  const companyLabel = (r: ManagedRow) => (r.scope === 'PUBLIC' ? t.scope.publicCompany : r.customerId ? `${r.customerName} · ${r.customerId}` : '-')
 
   const invalid = draft.from !== '' && draft.to !== '' && draft.from > draft.to
   const users = [...new Set(rows.map((r) => r.appliedBy))]
   const tenantRows = rows.filter((r) => r.scope !== 'PUBLIC' && (!scopeCustomer || r.customerId === scopeCustomer) && matches(r, applied))
-  const publicRows = rows.filter((r) => r.scope === 'PUBLIC' && matches(r, applied))
+  // 고객사를 검색했으면 PUBLIC 은 값에 그 스키마명이 들어 있는 것만 보여 준다
+  const publicRows = rows.filter((r) => r.scope === 'PUBLIC' && (!scopeCustomer || mentionsSchema(r.value, scopeCustomer)) && matches(r, applied))
   const shown = tenantRows.length + publicRows.length
-  const span = global ? 8 : 7
+  const span = (global ? 7 : 6) + (EDIT_ENABLED ? 1 : 0)
+  const visibleRows = tenantRows.slice(0, limit)
 
   const setField = (key: Exclude<keyof Condition, 'mode'>) => (value: string) => setDraft((d) => ({ ...d, [key]: value }))
   const search = () => {
-    if (!invalid) setApplied({ ...draft })
+    if (invalid) return
+    setApplied({ ...draft })
+    setLimit(PAGE_SIZE)
   }
   const reset = () => {
     // 결합 방식은 초기화해도 유지한다
@@ -188,9 +203,11 @@ export function ConfigManagePage({ global = false }: Props) {
 
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em]">{t.title}</h1>
-          <Button icon={<PlusIcon size={14} strokeWidth={2.4} />} onClick={() => setForm({})} className="h-9 rounded-ctl px-[18px] font-semibold">
-            {t.toolbar.add}
-          </Button>
+          {EDIT_ENABLED && (
+            <Button icon={<PlusIcon size={14} strokeWidth={2.4} />} onClick={() => setForm({})} className="h-9 rounded-ctl px-[18px] font-semibold">
+              {t.toolbar.add}
+            </Button>
+          )}
         </div>
 
         <div className="flex items-start gap-2.5 rounded-xl border border-line-strong bg-[#f2f2f5] px-3.5 py-3 text-[13px] leading-normal">
@@ -224,7 +241,7 @@ export function ConfigManagePage({ global = false }: Props) {
           >
             {global ? (
               <Labeled label={t.search.customer} htmlFor="cm-customer">
-                <CustomerPicker value={draft.customer} onPick={setField('customer')} customers={HISTORY_CUSTOMERS.map((c) => ({ ...c, count: rows.filter((r) => r.customerId === c.id).length }))} />
+                <CustomerPicker value={draft.customer} onPick={setField('customer')} customers={customers} allLabel={t.search.customerAll} allDescription={t.search.customerAllDescription} />
               </Labeled>
             ) : (
               <Labeled label={t.search.customer} hint={t.search.customerFixed}>
@@ -288,12 +305,12 @@ export function ConfigManagePage({ global = false }: Props) {
             <h2 id="config-manage-list" className="m-0 text-[13px] font-semibold">
               {t.list.title}
             </h2>
-            <span className="text-xs text-ink-4">{t.list.count(shown, MOCK_CONFIG_SYNCED_AT)}</span>
+            <span className="text-xs text-ink-4">{t.list.count(shown, loaded.syncedAt)}</span>
           </div>
 
           <Card className="overflow-hidden">
             <div className="overflow-x-auto">
-              <table className={cn('w-full border-collapse', global ? 'min-w-[1240px]' : 'min-w-[1080px]')}>
+              <table className={cn('w-full border-collapse', global ? 'min-w-[1140px]' : 'min-w-[980px]')}>
                 <thead>
                   <tr className="border-b border-line-soft bg-[#fafafb]">
                     <th scope="col" className={th}>{t.list.columns.type}</th>
@@ -303,7 +320,7 @@ export function ConfigManagePage({ global = false }: Props) {
                     <th scope="col" className={th}>{t.list.columns.description}</th>
                     <th scope="col" className={th}>{t.list.columns.appliedAt}</th>
                     <th scope="col" className={th}>{t.list.columns.appliedBy}</th>
-                    <th scope="col" className={cn(th, 'pr-5 text-right')}>{t.list.columns.action}</th>
+                    {EDIT_ENABLED && <th scope="col" className={cn(th, 'pr-5 text-right')}>{t.list.columns.action}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -319,7 +336,19 @@ export function ConfigManagePage({ global = false }: Props) {
                           <td className={td}>
                             <code className="rounded-md bg-[#fbf1dd] px-[7px] py-0.5 font-mono text-xs text-ink">{r.name}</code>
                           </td>
-                          <td className={cn(td, 'text-[#c7c7cc]')}>{t.list.noValue}</td>
+                          <td className={td}>
+                            {r.value === '' ? (
+                              <span className="text-[#c7c7cc]">{t.list.noValue}</span>
+                            ) : (
+                              <span className="flex items-center gap-2">
+                                <span className="max-w-[160px] truncate font-mono text-xs">{r.value.replace(/\s+/g, ' ')}</span>
+                                <button type="button" onClick={() => setViewing({ field: 'value', row: r })} aria-label={`${r.name} ${t.list.viewDetail}`} className={viewBtn}>
+                                  <EyeIcon size={12} />
+                                  {t.list.viewDetail}
+                                </button>
+                              </span>
+                            )}
+                          </td>
                           <td className={cn(td, 'text-ink-2')}>
                             <span className="flex items-center gap-2">
                               <span className="max-w-[260px] truncate">{r.description}</span>
@@ -331,27 +360,29 @@ export function ConfigManagePage({ global = false }: Props) {
                           </td>
                           <td className={cn(td, 'whitespace-nowrap tabular-nums text-ink-3')}>{r.appliedAt}</td>
                           <td className={cn(td, 'text-ink-3')}>{r.appliedBy}</td>
-                          <td className={cn(td, 'pr-5 text-right')}>
-                            {publicEditable ? (
-                              rowActions(r)
-                            ) : (
-                              <span className="inline-flex items-center gap-[5px] text-xs text-ink-4">
-                                <LockIcon size={12} />
-                                {t.list.readOnly}
-                              </span>
-                            )}
-                          </td>
+                          {EDIT_ENABLED && (
+                            <td className={cn(td, 'pr-5 text-right')}>
+                              {publicEditable ? (
+                                rowActions(r)
+                              ) : (
+                                <span className="inline-flex items-center gap-[5px] text-xs text-ink-4">
+                                  <LockIcon size={12} />
+                                  {t.list.readOnly}
+                                </span>
+                              )}
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </>
                   )}
                   {publicRows.length > 0 && tenantRows.length > 0 && <GroupRow variant="tenant" label={t.list.tenantGroup} count={tenantRows.length} span={span} />}
-                  {tenantRows.map((r) => (
+                  {visibleRows.map((r) => (
                     <tr key={r.id} className="border-t border-line-soft hover:bg-hover">
                       <td className={td}>
                         <span className={cn(pill, scopeTone[r.scope])}>{t.list.typeLabel[r.scope]}</span>
                       </td>
-                      {global && <td className={cn(td, 'whitespace-nowrap text-ink-2')}>{customerName(r.customerId)}</td>}
+                      {global && <td className={cn(td, 'whitespace-nowrap text-ink-2')}>{r.customerName}</td>}
                       <td className={td}>
                         <code className="rounded-md bg-[#f2f2f5] px-[7px] py-0.5 font-mono text-xs text-ink">{r.name}</code>
                       </td>
@@ -379,12 +410,25 @@ export function ConfigManagePage({ global = false }: Props) {
                       </td>
                       <td className={cn(td, 'whitespace-nowrap tabular-nums text-ink-3')}>{r.appliedAt}</td>
                       <td className={cn(td, 'text-ink-3')}>{r.appliedBy}</td>
-                      <td className={cn(td, 'pr-5 text-right')}>{rowActions(r)}</td>
+                      {EDIT_ENABLED && <td className={cn(td, 'pr-5 text-right')}>{rowActions(r)}</td>}
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {shown === 0 && <EmptyState title={t.list.emptyTitle} description={t.list.emptyDescription} />}
+              {loaded.loading || loaded.error ? (
+                <p role={loaded.error ? 'alert' : 'status'} className="m-0 px-5 py-10 text-center text-[13px] text-ink-3">
+                  {loaded.error ? t.list.error : t.list.loading}
+                </p>
+              ) : (
+                shown === 0 && <EmptyState title={t.list.emptyTitle} description={t.list.emptyDescription} />
+              )}
+              {tenantRows.length > visibleRows.length && (
+                <div className="border-t border-line-soft px-5 py-3 text-center">
+                  <Button variant="secondary" onClick={() => setLimit((n) => n + PAGE_SIZE)} className="h-8 rounded-ctl px-4 text-[13px] font-medium">
+                    {t.list.more(tenantRows.length - visibleRows.length)}
+                  </Button>
+                </div>
+              )}
             </div>
           </Card>
         </section>
@@ -395,7 +439,7 @@ export function ConfigManagePage({ global = false }: Props) {
           row={form.row}
           existing={rows}
           scopes={global ? [...TENANT_SCOPES, 'PUBLIC'] : TENANT_SCOPES}
-          customers={HISTORY_CUSTOMERS}
+          customers={customers}
           fixedCustomerId={global ? undefined : current.id}
           defaultCustomerId={global ? applied.customer : undefined}
           onClose={() => setForm(null)}

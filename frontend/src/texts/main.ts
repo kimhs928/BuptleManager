@@ -27,7 +27,7 @@ export const main = {
     title: '고객사 선택 없이 바로 이용',
     config: {
       title: '컨피그 관리',
-      description: '컨피그를 검색하고 새 컨피그를 등록합니다.',
+      description: '고객사에 적용된 컨피그를 검색합니다.',
     },
     history: {
       title: '변경 추적 히스토리',

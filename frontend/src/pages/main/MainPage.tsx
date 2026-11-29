@@ -190,8 +190,8 @@ export function MainPage({ configMismatch = false, onEnter }: Props) {
           <section aria-label={t.shortcuts.title} className="border-t border-line-strong pt-6">
             {/* 한 줄에 두 칸. 세 번째부터는 아래 줄에 같은 너비로 놓인다 */}
             <Card className="grid grid-cols-2 overflow-hidden">
-              <ShortcutTile href="/config?all" icon={configIcon} iconClass="bg-success" {...t.shortcuts.config} />
-              <ShortcutTile href="/history?all" icon={historyIcon} iconClass="bg-primary" className="border-l border-divider" {...t.shortcuts.history} />
+              <ShortcutTile href="/config/all" icon={configIcon} iconClass="bg-success" {...t.shortcuts.config} />
+              <ShortcutTile href="/history/all" icon={historyIcon} iconClass="bg-primary" className="border-l border-divider" {...t.shortcuts.history} />
               <ShortcutTile href="/admin" icon={adminIcon} iconClass="bg-nova" className="border-r border-t border-divider" {...t.shortcuts.admin} />
             </Card>
           </section>

@@ -31,7 +31,7 @@ export function AdminPage({ initialTab = 'sync' }: { initialTab?: AdminTab }) {
   const changeTab = (next: AdminTab) => {
     setTab(next)
     // 새로고침해도 같은 탭이 열리도록 주소만 갱신한다
-    window.history.replaceState(null, '', next === 'sync' ? '/admin' : `/admin?tab=${next}`)
+    window.history.replaceState(null, '', next === 'sync' ? '/admin' : `/admin/${next}`)
   }
   const [runs, setRuns] = useState<SyncRunApi[]>([])
   const [running, setRunning] = useState(false)
