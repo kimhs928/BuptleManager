@@ -33,6 +33,10 @@ export const main = {
       title: '변경 추적 히스토리',
       description: '모든 변경 내역을 티켓 · 작업자 · 고객사로 조회합니다.',
     },
+    admin: {
+      title: '관리자',
+      description: '고객사 데이터를 연동하고 enum 표를 관리합니다.',
+    },
   },
 
   /** 컨피그 미등록 알림 */

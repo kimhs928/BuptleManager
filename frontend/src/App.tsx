@@ -86,7 +86,7 @@ export default function App() {
   }
   if (page === 'config') return <ConfigManagePage global={params.has('all')} />
   if (page === 'history') return <HistoryPage />
-  if (page === 'admin') return <AdminPage />
+  if (page === 'admin') return <AdminPage initialTab={params.get('tab') === 'enum' ? 'enum' : 'sync'} />
   if (page === 'report') return <ReportPage />
   if (page === 'user') return detail === 'transfer' ? <UserTransferPage /> : <UserListPage />
   if (page === 'main') {

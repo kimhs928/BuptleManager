@@ -43,10 +43,19 @@ const historyIcon = (
   </svg>
 )
 
+const adminIcon = (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="9" cy="8" r="4" />
+    <path d="M2 21a7 7 0 0 1 14 0" />
+    <path d="M17 4a4 4 0 0 1 0 8" />
+    <path d="M22 21a7 7 0 0 0-4-6.3" />
+  </svg>
+)
+
 /** 바로가기 타일 */
-function ShortcutTile({ href, icon, iconClass, title, description }: { href: string; icon: ReactNode; iconClass: string; title: string; description: string }) {
+function ShortcutTile({ href, icon, iconClass, title, description, className = '' }: { href: string; icon: ReactNode; iconClass: string; title: string; description: string; className?: string }) {
   return (
-    <a href={href} className="flex items-center gap-3 px-4 py-3.5 text-ink hover:bg-hover">
+    <a href={href} className={`flex items-center gap-3 px-4 py-3.5 text-ink hover:bg-hover ${className}`}>
       <span className={`inline-flex size-[26px] shrink-0 items-center justify-center rounded-md text-white ${iconClass}`}>{icon}</span>
       <span className="flex min-w-0 flex-1 flex-col gap-px">
         <span className="text-[13px] font-medium">{title}</span>
@@ -179,9 +188,11 @@ export function MainPage({ configMismatch = false, onEnter }: Props) {
           </section>
 
           <section aria-label={t.shortcuts.title} className="border-t border-line-strong pt-6">
-            <Card className="grid grid-cols-2 divide-x divide-divider overflow-hidden">
+            {/* 한 줄에 두 칸. 세 번째부터는 아래 줄에 같은 너비로 놓인다 */}
+            <Card className="grid grid-cols-2 overflow-hidden">
               <ShortcutTile href="/config?all" icon={configIcon} iconClass="bg-success" {...t.shortcuts.config} />
-              <ShortcutTile href="/history?all" icon={historyIcon} iconClass="bg-primary" {...t.shortcuts.history} />
+              <ShortcutTile href="/history?all" icon={historyIcon} iconClass="bg-primary" className="border-l border-divider" {...t.shortcuts.history} />
+              <ShortcutTile href="/admin" icon={adminIcon} iconClass="bg-nova" className="border-r border-t border-divider" {...t.shortcuts.admin} />
             </Card>
           </section>
         </div>

@@ -1,13 +1,15 @@
 export const admin = {
   breadcrumb: { admin: '관리자' },
   title: '관리자',
+  tabsLabel: '관리 항목',
+  tabs: { sync: '데이터 연동', enum: 'enum 표 관리' },
   subtitle: '운영 데이터를 수동으로 관리합니다.',
 
   sync: {
     title: '데이터 연동',
     source: 'Buptle Biz 고객사 데이터',
-    description: 'Buptle Biz의 고객사 정보와 컨피그를 BuptleManager로 가져옵니다. 고객사는 스키마명으로 구분하며, 있으면 갱신하고 없으면 추가합니다.',
-    note: '연동 중에는 다시 누를 수 없습니다. 바뀐 내용은 처리 내역 히스토리(연동)에 남습니다.',
+    description: 'Buptle Biz의 고객사 정보와 컨피그를 BuptleManager로 가져옵니다.',
+    note: '',
     button: '고객사 데이터 연동',
     running: '연동 중입니다…',
     lastLabel: '마지막 연동',
