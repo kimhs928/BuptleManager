@@ -28,13 +28,13 @@ export function useRecentCompanies() {
     })
     Promise.all([historyApi.list({ limit: 1000 }, controller.signal), activeCompanies])
       .then(([history, companies]) => {
-        const active = new Set(companies.map((c) => `${c.platform}|${c.schemaName}`))
+        const active = new Map(companies.map((c) => [`${c.platform}|${c.schemaName}`, c.name]))
         const found = new Map<string, RecentCompany>()
         for (const h of history.items) {
           if (found.size >= LIMIT) break
           if (!h.schemaName || !h.platform || h.category1.code === 'SYNC' || new Date(h.occurredAt).getTime() < since) continue
           const key = `${h.platform}|${h.schemaName}`
-          if (active.has(key) && !found.has(key)) found.set(key, { schema: h.schemaName, platform: h.platform, name: h.companyName ?? h.schemaName })
+          if (active.has(key) && !found.has(key)) found.set(key, { schema: h.schemaName, platform: h.platform, name: active.get(key) || h.schemaName })
         }
         setState({ items: [...found.values()], loading: false, error: false })
       })

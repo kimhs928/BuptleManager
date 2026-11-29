@@ -156,12 +156,12 @@ export function MainPage({ configMismatch = false, onEnter }: Props) {
                   <button
                     key={`${r.platform}|${r.schema}`}
                     type="button"
-                    title={r.name}
                     onClick={() => pickRecent(r)}
                     className="inline-flex h-[26px] items-center gap-1.5 rounded-full bg-fill px-2.5 text-xs text-ink"
                   >
                     <PlatformDot platform={r.platform} />
-                    {r.schema}
+                    {r.name}
+                    <span className="font-mono text-[11px] text-ink-4">{r.schema}</span>
                   </button>
                 ))}
               </div>
