@@ -201,12 +201,12 @@ export function EnumManager() {
 
   return (
     <section aria-labelledby="admin-enum-title" className="flex flex-col gap-2">
+      <Alert className="mb-2.5">{t.description}</Alert>
       <h2 id="admin-enum-title" className="m-0 px-3 text-[13px] font-semibold">
         {t.title}
       </h2>
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 px-6 py-5">
-          <p className="m-0 text-[13px] leading-normal text-ink-3">{t.description}</p>
           {setsError && <Alert tone="danger">{t.loadFailed}</Alert>}
           {sets && (
             <div role="tablist" aria-label={t.setTabs} className="flex flex-wrap gap-1.5">

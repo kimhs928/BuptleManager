@@ -117,9 +117,6 @@ export function AdminPage({ initialTab = 'sync' }: { initialTab?: AdminTab }) {
                     <div className="flex min-w-0 flex-col gap-1">
                       <h3 className="m-0 text-[15px] font-bold">{t.sync.source}</h3>
                       <p className="m-0 text-[13px] leading-normal text-ink-3">{t.sync.description}</p>
-                      <span className="text-xs text-ink-4">
-                        {t.sync.lastLabel}: <span className="tabular-nums text-ink-3">{last ? at(last) : t.sync.neverSynced}</span>
-                      </span>
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-1.5">
@@ -157,9 +154,14 @@ export function AdminPage({ initialTab = 'sync' }: { initialTab?: AdminTab }) {
             </section>
 
             <section aria-labelledby="admin-runs-title" className="flex flex-col gap-2">
-              <h2 id="admin-runs-title" className="m-0 px-3 text-[13px] font-semibold">
-                {t.runs.title}
-              </h2>
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3">
+                <h2 id="admin-runs-title" className="m-0 text-[13px] font-semibold">
+                  {t.runs.title}
+                </h2>
+                <span className="text-xs text-ink-4">
+                  {t.sync.lastLabel}: <span className="tabular-nums text-ink-3">{last ? at(last) : t.sync.neverSynced}</span>
+                </span>
+              </div>
               <Card className="overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[760px] border-collapse text-[13.5px]">
